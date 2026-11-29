@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -26,59 +25,9 @@
 
 <body class="min-h-screen text-[#263b49]">
 
-<div class="min-h-screen flex">
+<div class="min-h-screen md:flex">
 
-    <!-- MENÚ LATERAL -->
-    <aside class="w-64 bg-[#173044] text-white hidden md:flex flex-col">
-
-        <div class="px-7 py-8 border-b border-white/10">
-            <h1 class="text-3xl tracking-widest">MAREA</h1>
-            <p class="text-xs text-white/50 mt-2 tracking-widest uppercase">
-                Panel administrativo
-            </p>
-        </div>
-
-        <nav class="flex-1 px-4 py-7 space-y-2">
-
-            <a href="dashboard.php"
-               class="flex items-center gap-3 px-4 py-3 rounded-lg text-white/70 hover:bg-white/10 hover:text-white transition">
-                <span>▦</span> Dashboard
-            </a>
-
-            <a href="habitaciones.php"
-               class="flex items-center gap-3 px-4 py-3 rounded-lg bg-[#b38b4b] text-white">
-                <span>▣</span> Habitaciones
-            </a>
-
-            <a href="reservas.php"
-               class="flex items-center gap-3 px-4 py-3 rounded-lg text-white/70 hover:bg-white/10 hover:text-white transition">
-                <span>▤</span> Reservas
-            </a>
-
-            <a href="pagos.php"
-               class="flex items-center gap-3 px-4 py-3 rounded-lg text-white/70 hover:bg-white/10 hover:text-white transition">
-                <span>＄</span> Pagos
-            </a>
-
-            <a href="clientes.php"
-               class="flex items-center gap-3 px-4 py-3 rounded-lg text-white/70 hover:bg-white/10 hover:text-white transition">
-                <span>♙</span> Clientes
-            </a>
-
-            <a href="resenas.php"
-                class="block shrink-0 px-4 py-3 text-sm text-white/65 transition hover:bg-white/10 hover:text-white">
-                ★ &nbsp; Reseñas
-            </a>
-
-        </nav>
-
-        <div class="p-5 border-t border-white/10">
-            <a href="../index.php" class="text-sm text-white/60 hover:text-white transition">
-                ← Volver al sitio
-            </a>
-        </div>
-
-    </aside>
+    <?php require __DIR__ . '/menu.php'; ?>
 
     <!-- CONTENIDO PRINCIPAL -->
     <main class="flex-1 min-w-0">

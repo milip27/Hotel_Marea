@@ -1,4 +1,16 @@
+<?php
+session_start();
 
+// Si ya inició sesión, no tiene caso mostrar el login
+if (isset($_SESSION['id'])) {
+    header('Location: index.php');
+    exit;
+}
+
+$errores = $_SESSION['errores'] ?? [];
+$viejo = $_SESSION['viejo'] ?? [];
+unset($_SESSION['errores'], $_SESSION['viejo']);
+?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -86,7 +98,17 @@
                     </p>
                 </div>
 
-                <form action="login.php" method="POST" class="space-y-6">
+                <?php if ($errores): ?>
+                    <div class="mb-5 rounded-lg bg-red-50 p-4 text-sm text-red-700">
+                        <ul class="list-inside list-disc space-y-1">
+                            <?php foreach ($errores as $error): ?>
+                                <li><?= htmlspecialchars($error) ?></li>
+                            <?php endforeach; ?>
+                        </ul>
+                    </div>
+                <?php endif; ?>
+
+                <form action="validar_login.php" method="POST" class="space-y-6">
 
                     <!-- Correo -->
                     <div>
@@ -98,6 +120,7 @@
                             type="email"
                             id="email"
                             name="email"
+                            value="<?= htmlspecialchars($viejo['email'] ?? '') ?>"
                             placeholder="tu@correo.com"
                             autocomplete="email"
                             required
@@ -199,4 +222,3 @@
 
 </body>
 </html>
-

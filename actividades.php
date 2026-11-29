@@ -1,3 +1,90 @@
+<?php
+session_start();
+$logueado = isset($_SESSION['id']);
+$esAdmin = ($_SESSION['rol'] ?? '') === 'administrador';
+
+// Programa de actividades: cada día tiene título, subtítulo y su lista
+// Cada actividad: [hora inicio, hora fin, nombre, descripción, lugar]
+$dias = [
+    'lunes' => [
+        'titulo' => 'Lunes de diversión',
+        'subtitulo' => 'Comienza la semana disfrutando de nuestras actividades.',
+        'actividades' => [
+            ['09:00 AM', '10:30 AM', 'Bingo mañanero', 'Participa, diviértete y gana premios sorpresa.', 'Salón recreativo'],
+            ['11:00 AM', '12:00 PM', 'Voleibol de playa', 'Forma equipos y disfruta de un partido junto al mar.', 'Playa'],
+            ['12:30 PM', '01:15 PM', 'Aquaeróbicos', 'Ejercítate al ritmo de la música en la alberca.', 'Alberca'],
+            ['04:00 PM', '05:00 PM', 'Retos y juegos', 'Participa en dinámicas y competencias amistosas.', 'Área recreativa'],
+            ['08:00 PM', '09:30 PM', 'Noche de karaoke', 'Demuestra tu talento y canta tus canciones favoritas.', 'Terraza'],
+        ],
+    ],
+    'martes' => [
+        'titulo' => 'Martes de aventura',
+        'subtitulo' => 'Actívate y disfruta de nuevos retos.',
+        'actividades' => [
+            ['09:00 AM', '10:00 AM', 'Yoga frente al mar', 'Comienza el día con respiración y estiramientos.', 'Jardín'],
+            ['11:00 AM', '12:00 PM', 'Voleibol de playa', 'Forma parte de un partido amistoso.', 'Playa'],
+            ['12:30 PM', '01:15 PM', 'Juegos en la alberca', 'Participa en dinámicas acuáticas recreativas.', 'Alberca'],
+            ['04:00 PM', '05:00 PM', 'Búsqueda del tesoro', 'Resuelve pistas y descubre el tesoro escondido.', 'Jardines'],
+            ['08:00 PM', '09:30 PM', 'Noche de trivia', 'Pon a prueba tus conocimientos con otros huéspedes.', 'Salón recreativo'],
+        ],
+    ],
+    'miercoles' => [
+        'titulo' => 'Miércoles en familia',
+        'subtitulo' => 'Actividades para compartir buenos momentos.',
+        'actividades' => [
+            ['09:00 AM', '10:30 AM', 'Bingo familiar', 'Una actividad para convivir y ganar pequeños premios.', 'Salón recreativo'],
+            ['11:00 AM', '12:00 PM', 'Concurso de castillos de arena', 'Deja volar tu creatividad construyendo en la playa.', 'Playa'],
+            ['12:30 PM', '01:15 PM', 'Aquaeróbicos', 'Muévete y refréscate con música en la alberca.', 'Alberca'],
+            ['04:00 PM', '05:00 PM', 'Tarde de manualidades', 'Crea recuerdos y pequeños objetos decorativos.', 'Salón recreativo'],
+            ['08:00 PM', '09:30 PM', 'Cine bajo las estrellas', 'Disfruta una película en un ambiente relajado.', 'Jardín'],
+        ],
+    ],
+    'jueves' => [
+        'titulo' => 'Jueves de bienestar',
+        'subtitulo' => 'Un día para cuidar de ti y recargar energía.',
+        'actividades' => [
+            ['09:00 AM', '10:00 AM', 'Estiramientos y relajación', 'Dedica un momento a tu bienestar físico.', 'Jardín'],
+            ['11:00 AM', '12:00 PM', 'Voleibol de playa', 'Disfruta de un partido recreativo.', 'Playa'],
+            ['12:30 PM', '01:15 PM', 'Aquaeróbicos', 'Ejercicios acuáticos al ritmo de la música.', 'Alberca'],
+            ['04:00 PM', '05:00 PM', 'Taller de pintura', 'Explora tu creatividad con una actividad artística.', 'Salón recreativo'],
+            ['08:00 PM', '09:30 PM', 'Música en vivo', 'Relájate y disfruta de una velada musical.', 'Terraza'],
+        ],
+    ],
+    'viernes' => [
+        'titulo' => 'Viernes de celebración',
+        'subtitulo' => 'Comienza el fin de semana con energía.',
+        'actividades' => [
+            ['09:00 AM', '10:30 AM', 'Bingo mañanero', 'Diviértete con rondas y premios sorpresa.', 'Salón recreativo'],
+            ['11:00 AM', '12:00 PM', 'Miniolimpiadas de playa', 'Participa en retos deportivos por equipos.', 'Playa'],
+            ['12:30 PM', '01:15 PM', 'Juegos acuáticos', 'Disfruta de dinámicas recreativas en la alberca.', 'Alberca'],
+            ['04:00 PM', '05:00 PM', 'Concurso de talentos', 'Canta, baila o muestra una habilidad especial.', 'Terraza'],
+            ['08:00 PM', '10:00 PM', 'Noche de baile', 'Disfruta de música y una noche llena de diversión.', 'Terraza'],
+        ],
+    ],
+    'sabado' => [
+        'titulo' => 'Sábado de diversión',
+        'subtitulo' => 'Aprovecha el día con actividades para todos.',
+        'actividades' => [
+            ['09:00 AM', '10:00 AM', 'Yoga frente al mar', 'Comienza la mañana con calma y movimiento.', 'Jardín'],
+            ['11:00 AM', '12:00 PM', 'Torneo de voleibol', 'Forma un equipo y participa por premios sorpresa.', 'Playa'],
+            ['12:30 PM', '01:15 PM', 'Aquaeróbicos', 'Actívate y refréscate con una sesión musical.', 'Alberca'],
+            ['04:00 PM', '05:00 PM', 'Juegos en equipo', 'Compite en retos recreativos y dinámicas grupales.', 'Área recreativa'],
+            ['08:00 PM', '10:00 PM', 'Noche temática', 'Una velada con música, decoración y sorpresas.', 'Terraza'],
+        ],
+    ],
+    'domingo' => [
+        'titulo' => 'Domingo de relajación',
+        'subtitulo' => 'Despide la semana disfrutando a tu ritmo.',
+        'actividades' => [
+            ['09:00 AM', '10:00 AM', 'Caminata junto al mar', 'Disfruta de la brisa y de un paseo matutino.', 'Playa'],
+            ['11:00 AM', '12:00 PM', 'Bingo de despedida', 'Comparte una última actividad con otros huéspedes.', 'Salón recreativo'],
+            ['12:30 PM', '01:15 PM', 'Juegos acuáticos', 'Disfruta de actividades recreativas en la alberca.', 'Alberca'],
+            ['04:00 PM', '05:00 PM', 'Tarde de juegos de mesa', 'Relájate con juegos clásicos y buena compañía.', 'Salón recreativo'],
+            ['08:00 PM', '09:00 PM', 'Despedida musical', 'Cierra el día con música en un ambiente tranquilo.', 'Terraza'],
+        ],
+    ],
+];
+?>
 
 <!DOCTYPE html>
 <html lang="es">
@@ -35,10 +122,32 @@
                 <a href="actividades.php" class="border-b border-[#b38b4b] pb-1">Actividades</a>
             </div>
 
-            <a href="habitaciones.php"
-               class="bg-[#173044] px-5 py-3 text-xs tracking-wider text-white transition hover:bg-[#294b60]">
-                RESERVAR
-            </a>
+            <div class="flex items-center gap-3">
+                <?php if ($logueado): ?>
+                    <?php if ($esAdmin): ?>
+                        <a href="admin/dashboard.php"
+                           class="hidden border border-[#173044] px-4 py-3 text-xs tracking-wider transition hover:bg-[#173044] hover:text-white md:block">
+                            PANEL
+                        </a>
+                    <?php endif; ?>
+                    <a href="cerrar_sesion.php"
+                       class="hidden border border-[#173044] px-4 py-3 text-xs tracking-wider transition hover:bg-[#173044] hover:text-white md:block">
+                        CERRAR SESIÓN
+                    </a>
+                <?php else: ?>
+                    <a href="login.php"
+                       class="hidden border border-[#173044] px-4 py-3 text-xs tracking-wider transition hover:bg-[#173044] hover:text-white md:block">
+                        INICIAR SESIÓN
+                    </a>
+                <?php endif; ?>
+
+                <?php if (!$esAdmin): ?>
+    <a href="habitaciones.php"
+       class="bg-[#173044] px-5 py-3 text-xs tracking-wider text-white transition hover:bg-[#294b60]">
+        RESERVAR
+    </a>
+<?php endif; ?>
+            </div>
 
         </nav>
     </header>
@@ -95,7 +204,7 @@
     <!-- PROGRAMA DE ACTIVIDADES -->
     <section id="programa" class="bg-[#f0ece3] px-5 py-20 md:px-8 md:py-24">
 
-        <div class="mx-auto max-w-7xl">
+        <div class="mx-auto max-w-4xl">
 
             <div class="mb-12 text-center">
                 <p class="mb-4 text-xs tracking-[0.3em] text-[#b38b4b]">
@@ -108,461 +217,64 @@
                 </h2>
 
                 <p class="mx-auto mt-5 max-w-xl text-sm leading-7 text-[#66747a]">
-                    Descubre las actividades programadas para disfrutar
-                    desde las primeras horas del día hasta la noche.
+                    Elige un día para ver las actividades programadas,
+                    desde las primeras horas hasta la noche.
                 </p>
             </div>
 
-            <!-- SELECTOR DE DÍAS -->
-            <div class="mb-10 flex flex-wrap justify-center gap-3">
+            <!-- Un desplegable por día (HTML nativo, sin JavaScript) -->
+            <div class="space-y-4">
 
-                <button onclick="mostrarDia('lunes', this)"
-                        class="dia-btn bg-[#173044] px-5 py-3 text-sm text-white">
-                    Lunes
-                </button>
+                <?php $primero = true; ?>
+                <?php foreach ($dias as $dia): ?>
 
-                <button onclick="mostrarDia('martes', this)"
-                        class="dia-btn border border-[#d8d0c2] bg-[#faf8f3] px-5 py-3 text-sm transition hover:border-[#173044]">
-                    Martes
-                </button>
+                    <details name="dia" <?= $primero ? 'open' : '' ?>
+                             class="group border border-[#e8e2d7] bg-[#faf8f3]">
 
-                <button onclick="mostrarDia('miercoles', this)"
-                        class="dia-btn border border-[#d8d0c2] bg-[#faf8f3] px-5 py-3 text-sm transition hover:border-[#173044]">
-                    Miércoles
-                </button>
+                        <summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-6 py-5 [&::-webkit-details-marker]:hidden">
+                            <div>
+                                <h3 class="text-2xl" style="font-family: 'Playfair Display', serif;">
+                                    <?= htmlspecialchars($dia['titulo']) ?>
+                                </h3>
+                                <p class="mt-1 text-sm text-[#66747a]">
+                                    <?= htmlspecialchars($dia['subtitulo']) ?>
+                                </p>
+                            </div>
 
-                <button onclick="mostrarDia('jueves', this)"
-                        class="dia-btn border border-[#d8d0c2] bg-[#faf8f3] px-5 py-3 text-sm transition hover:border-[#173044]">
-                    Jueves
-                </button>
+                            <span class="text-3xl text-[#b38b4b] transition group-open:rotate-45">+</span>
+                        </summary>
 
-                <button onclick="mostrarDia('viernes', this)"
-                        class="dia-btn border border-[#d8d0c2] bg-[#faf8f3] px-5 py-3 text-sm transition hover:border-[#173044]">
-                    Viernes
-                </button>
+                        <div class="space-y-4 border-t border-[#e8e2d7] p-5 md:p-6">
 
-                <button onclick="mostrarDia('sabado', this)"
-                        class="dia-btn border border-[#d8d0c2] bg-[#faf8f3] px-5 py-3 text-sm transition hover:border-[#173044]">
-                    Sábado
-                </button>
+                            <?php foreach ($dia['actividades'] as $a): ?>
+                                <article class="flex flex-col items-start gap-3 border border-[#e8e2d7] bg-white p-5 transition hover:border-[#b38b4b] sm:flex-row sm:items-center sm:gap-6">
 
-                <button onclick="mostrarDia('domingo', this)"
-                        class="dia-btn border border-[#d8d0c2] bg-[#faf8f3] px-5 py-3 text-sm transition hover:border-[#173044]">
-                    Domingo
-                </button>
+                                    <div class="flex min-w-[115px] flex-wrap items-center gap-2 text-[13px] font-bold sm:flex-col sm:items-start sm:gap-1.5">
+                                        <?= $a[0] ?>
+                                        <span class="text-xs font-medium text-[#b38b4b]"><?= $a[1] ?></span>
+                                    </div>
 
-            </div>
+                                    <div class="flex-1">
+                                        <h4 class="text-xl" style="font-family: 'Playfair Display', serif;">
+                                            <?= htmlspecialchars($a[2]) ?>
+                                        </h4>
+                                        <p class="mt-1.5 text-[13px] leading-7 text-[#66747a]">
+                                            <?= htmlspecialchars($a[3]) ?>
+                                        </p>
+                                    </div>
 
-            <!-- LUNES -->
-            <div id="lunes" class="dia-contenido space-y-4">
+                                    <span class="bg-[#f0ece3] px-3 py-2 text-[11px] text-[#66747a] sm:whitespace-nowrap">
+                                        <?= htmlspecialchars($a[4]) ?>
+                                    </span>
 
-                <div class="mb-6">
-                    <h3 class="text-2xl" style="font-family: 'Playfair Display', serif;">
-                        Lunes de diversión
-                    </h3>
-                    <p class="mt-2 text-sm text-[#66747a]">
-                        Comienza la semana disfrutando de nuestras actividades.
-                    </p>
-                </div>
+                                </article>
+                            <?php endforeach; ?>
 
-                <article class="actividad">
-                    <div class="hora">09:00 AM <span>10:30 AM</span></div>
-                    <div class="detalle">
-                        <h4>Bingo mañanero</h4>
-                        <p>Participa, diviértete y gana premios sorpresa.</p>
-                    </div>
-                    <span class="lugar">Salón recreativo</span>
-                </article>
+                        </div>
+                    </details>
 
-                <article class="actividad">
-                    <div class="hora">11:00 AM <span>12:00 PM</span></div>
-                    <div class="detalle">
-                        <h4>Voleibol de playa</h4>
-                        <p>Forma equipos y disfruta de un partido junto al mar.</p>
-                    </div>
-                    <span class="lugar">Playa</span>
-                </article>
-
-                <article class="actividad">
-                    <div class="hora">12:30 PM <span>01:15 PM</span></div>
-                    <div class="detalle">
-                        <h4>Aquaeróbicos</h4>
-                        <p>Ejercítate al ritmo de la música en la alberca.</p>
-                    </div>
-                    <span class="lugar">Alberca</span>
-                </article>
-
-                <article class="actividad">
-                    <div class="hora">04:00 PM <span>05:00 PM</span></div>
-                    <div class="detalle">
-                        <h4>Retos y juegos</h4>
-                        <p>Participa en dinámicas y competencias amistosas.</p>
-                    </div>
-                    <span class="lugar">Área recreativa</span>
-                </article>
-
-                <article class="actividad">
-                    <div class="hora">08:00 PM <span>09:30 PM</span></div>
-                    <div class="detalle">
-                        <h4>Noche de karaoke</h4>
-                        <p>Demuestra tu talento y canta tus canciones favoritas.</p>
-                    </div>
-                    <span class="lugar">Terraza</span>
-                </article>
-
-            </div>
-
-            <!-- MARTES -->
-            <div id="martes" class="dia-contenido hidden space-y-4">
-
-                <div class="mb-6">
-                    <h3 class="text-2xl" style="font-family: 'Playfair Display', serif;">
-                        Martes de aventura
-                    </h3>
-                    <p class="mt-2 text-sm text-[#66747a]">
-                        Actívate y disfruta de nuevos retos.
-                    </p>
-                </div>
-
-                <article class="actividad">
-                    <div class="hora">09:00 AM <span>10:00 AM</span></div>
-                    <div class="detalle">
-                        <h4>Yoga frente al mar</h4>
-                        <p>Comienza el día con respiración y estiramientos.</p>
-                    </div>
-                    <span class="lugar">Jardín</span>
-                </article>
-
-                <article class="actividad">
-                    <div class="hora">11:00 AM <span>12:00 PM</span></div>
-                    <div class="detalle">
-                        <h4>Voleibol de playa</h4>
-                        <p>Forma parte de un partido amistoso.</p>
-                    </div>
-                    <span class="lugar">Playa</span>
-                </article>
-
-                <article class="actividad">
-                    <div class="hora">12:30 PM <span>01:15 PM</span></div>
-                    <div class="detalle">
-                        <h4>Juegos en la alberca</h4>
-                        <p>Participa en dinámicas acuáticas recreativas.</p>
-                    </div>
-                    <span class="lugar">Alberca</span>
-                </article>
-
-                <article class="actividad">
-                    <div class="hora">04:00 PM <span>05:00 PM</span></div>
-                    <div class="detalle">
-                        <h4>Búsqueda del tesoro</h4>
-                        <p>Resuelve pistas y descubre el tesoro escondido.</p>
-                    </div>
-                    <span class="lugar">Jardines</span>
-                </article>
-
-                <article class="actividad">
-                    <div class="hora">08:00 PM <span>09:30 PM</span></div>
-                    <div class="detalle">
-                        <h4>Noche de trivia</h4>
-                        <p>Pon a prueba tus conocimientos con otros huéspedes.</p>
-                    </div>
-                    <span class="lugar">Salón recreativo</span>
-                </article>
-
-            </div>
-
-            <!-- MIÉRCOLES -->
-            <div id="miercoles" class="dia-contenido hidden space-y-4">
-
-                <div class="mb-6">
-                    <h3 class="text-2xl" style="font-family: 'Playfair Display', serif;">
-                        Miércoles en familia
-                    </h3>
-                    <p class="mt-2 text-sm text-[#66747a]">
-                        Actividades para compartir buenos momentos.
-                    </p>
-                </div>
-
-                <article class="actividad">
-                    <div class="hora">09:00 AM <span>10:30 AM</span></div>
-                    <div class="detalle">
-                        <h4>Bingo familiar</h4>
-                        <p>Una actividad para convivir y ganar pequeños premios.</p>
-                    </div>
-                    <span class="lugar">Salón recreativo</span>
-                </article>
-
-                <article class="actividad">
-                    <div class="hora">11:00 AM <span>12:00 PM</span></div>
-                    <div class="detalle">
-                        <h4>Concurso de castillos de arena</h4>
-                        <p>Deja volar tu creatividad construyendo en la playa.</p>
-                    </div>
-                    <span class="lugar">Playa</span>
-                </article>
-
-                <article class="actividad">
-                    <div class="hora">12:30 PM <span>01:15 PM</span></div>
-                    <div class="detalle">
-                        <h4>Aquaeróbicos</h4>
-                        <p>Muévete y refréscate con música en la alberca.</p>
-                    </div>
-                    <span class="lugar">Alberca</span>
-                </article>
-
-                <article class="actividad">
-                    <div class="hora">04:00 PM <span>05:00 PM</span></div>
-                    <div class="detalle">
-                        <h4>Tarde de manualidades</h4>
-                        <p>Crea recuerdos y pequeños objetos decorativos.</p>
-                    </div>
-                    <span class="lugar">Salón recreativo</span>
-                </article>
-
-                <article class="actividad">
-                    <div class="hora">08:00 PM <span>09:30 PM</span></div>
-                    <div class="detalle">
-                        <h4>Cine bajo las estrellas</h4>
-                        <p>Disfruta una película en un ambiente relajado.</p>
-                    </div>
-                    <span class="lugar">Jardín</span>
-                </article>
-
-            </div>
-
-            <!-- JUEVES -->
-            <div id="jueves" class="dia-contenido hidden space-y-4">
-
-                <div class="mb-6">
-                    <h3 class="text-2xl" style="font-family: 'Playfair Display', serif;">
-                        Jueves de bienestar
-                    </h3>
-                    <p class="mt-2 text-sm text-[#66747a]">
-                        Un día para cuidar de ti y recargar energía.
-                    </p>
-                </div>
-
-                <article class="actividad">
-                    <div class="hora">09:00 AM <span>10:00 AM</span></div>
-                    <div class="detalle">
-                        <h4>Estiramientos y relajación</h4>
-                        <p>Dedica un momento a tu bienestar físico.</p>
-                    </div>
-                    <span class="lugar">Jardín</span>
-                </article>
-
-                <article class="actividad">
-                    <div class="hora">11:00 AM <span>12:00 PM</span></div>
-                    <div class="detalle">
-                        <h4>Voleibol de playa</h4>
-                        <p>Disfruta de un partido recreativo.</p>
-                    </div>
-                    <span class="lugar">Playa</span>
-                </article>
-
-                <article class="actividad">
-                    <div class="hora">12:30 PM <span>01:15 PM</span></div>
-                    <div class="detalle">
-                        <h4>Aquaeróbicos</h4>
-                        <p>Ejercicios acuáticos al ritmo de la música.</p>
-                    </div>
-                    <span class="lugar">Alberca</span>
-                </article>
-
-                <article class="actividad">
-                    <div class="hora">04:00 PM <span>05:00 PM</span></div>
-                    <div class="detalle">
-                        <h4>Taller de pintura</h4>
-                        <p>Explora tu creatividad con una actividad artística.</p>
-                    </div>
-                    <span class="lugar">Salón recreativo</span>
-                </article>
-
-                <article class="actividad">
-                    <div class="hora">08:00 PM <span>09:30 PM</span></div>
-                    <div class="detalle">
-                        <h4>Música en vivo</h4>
-                        <p>Relájate y disfruta de una velada musical.</p>
-                    </div>
-                    <span class="lugar">Terraza</span>
-                </article>
-
-            </div>
-
-            <!-- VIERNES -->
-            <div id="viernes" class="dia-contenido hidden space-y-4">
-
-                <div class="mb-6">
-                    <h3 class="text-2xl" style="font-family: 'Playfair Display', serif;">
-                        Viernes de celebración
-                    </h3>
-                    <p class="mt-2 text-sm text-[#66747a]">
-                        Comienza el fin de semana con energía.
-                    </p>
-                </div>
-
-                <article class="actividad">
-                    <div class="hora">09:00 AM <span>10:30 AM</span></div>
-                    <div class="detalle">
-                        <h4>Bingo mañanero</h4>
-                        <p>Diviértete con rondas y premios sorpresa.</p>
-                    </div>
-                    <span class="lugar">Salón recreativo</span>
-                </article>
-
-                <article class="actividad">
-                    <div class="hora">11:00 AM <span>12:00 PM</span></div>
-                    <div class="detalle">
-                        <h4>Miniolimpiadas de playa</h4>
-                        <p>Participa en retos deportivos por equipos.</p>
-                    </div>
-                    <span class="lugar">Playa</span>
-                </article>
-
-                <article class="actividad">
-                    <div class="hora">12:30 PM <span>01:15 PM</span></div>
-                    <div class="detalle">
-                        <h4>Juegos acuáticos</h4>
-                        <p>Disfruta de dinámicas recreativas en la alberca.</p>
-                    </div>
-                    <span class="lugar">Alberca</span>
-                </article>
-
-                <article class="actividad">
-                    <div class="hora">04:00 PM <span>05:00 PM</span></div>
-                    <div class="detalle">
-                        <h4>Concurso de talentos</h4>
-                        <p>Canta, baila o muestra una habilidad especial.</p>
-                    </div>
-                    <span class="lugar">Terraza</span>
-                </article>
-
-                <article class="actividad">
-                    <div class="hora">08:00 PM <span>10:00 PM</span></div>
-                    <div class="detalle">
-                        <h4>Noche de baile</h4>
-                        <p>Disfruta de música y una noche llena de diversión.</p>
-                    </div>
-                    <span class="lugar">Terraza</span>
-                </article>
-
-            </div>
-
-            <!-- SÁBADO -->
-            <div id="sabado" class="dia-contenido hidden space-y-4">
-
-                <div class="mb-6">
-                    <h3 class="text-2xl" style="font-family: 'Playfair Display', serif;">
-                        Sábado de diversión
-                    </h3>
-                    <p class="mt-2 text-sm text-[#66747a]">
-                        Aprovecha el día con actividades para todos.
-                    </p>
-                </div>
-
-                <article class="actividad">
-                    <div class="hora">09:00 AM <span>10:00 AM</span></div>
-                    <div class="detalle">
-                        <h4>Yoga frente al mar</h4>
-                        <p>Comienza la mañana con calma y movimiento.</p>
-                    </div>
-                    <span class="lugar">Jardín</span>
-                </article>
-
-                <article class="actividad">
-                    <div class="hora">11:00 AM <span>12:00 PM</span></div>
-                    <div class="detalle">
-                        <h4>Torneo de voleibol</h4>
-                        <p>Forma un equipo y participa por premios sorpresa.</p>
-                    </div>
-                    <span class="lugar">Playa</span>
-                </article>
-
-                <article class="actividad">
-                    <div class="hora">12:30 PM <span>01:15 PM</span></div>
-                    <div class="detalle">
-                        <h4>Aquaeróbicos</h4>
-                        <p>Actívate y refréscate con una sesión musical.</p>
-                    </div>
-                    <span class="lugar">Alberca</span>
-                </article>
-
-                <article class="actividad">
-                    <div class="hora">04:00 PM <span>05:00 PM</span></div>
-                    <div class="detalle">
-                        <h4>Juegos en equipo</h4>
-                        <p>Compite en retos recreativos y dinámicas grupales.</p>
-                    </div>
-                    <span class="lugar">Área recreativa</span>
-                </article>
-
-                <article class="actividad">
-                    <div class="hora">08:00 PM <span>10:00 PM</span></div>
-                    <div class="detalle">
-                        <h4>Noche temática</h4>
-                        <p>Una velada con música, decoración y sorpresas.</p>
-                    </div>
-                    <span class="lugar">Terraza</span>
-                </article>
-
-            </div>
-
-            <!-- DOMINGO -->
-            <div id="domingo" class="dia-contenido hidden space-y-4">
-
-                <div class="mb-6">
-                    <h3 class="text-2xl" style="font-family: 'Playfair Display', serif;">
-                        Domingo de relajación
-                    </h3>
-                    <p class="mt-2 text-sm text-[#66747a]">
-                        Despide la semana disfrutando a tu ritmo.
-                    </p>
-                </div>
-
-                <article class="actividad">
-                    <div class="hora">09:00 AM <span>10:00 AM</span></div>
-                    <div class="detalle">
-                        <h4>Caminata junto al mar</h4>
-                        <p>Disfruta de la brisa y de un paseo matutino.</p>
-                    </div>
-                    <span class="lugar">Playa</span>
-                </article>
-
-                <article class="actividad">
-                    <div class="hora">11:00 AM <span>12:00 PM</span></div>
-                    <div class="detalle">
-                        <h4>Bingo de despedida</h4>
-                        <p>Comparte una última actividad con otros huéspedes.</p>
-                    </div>
-                    <span class="lugar">Salón recreativo</span>
-                </article>
-
-                <article class="actividad">
-                    <div class="hora">12:30 PM <span>01:15 PM</span></div>
-                    <div class="detalle">
-                        <h4>Juegos acuáticos</h4>
-                        <p>Disfruta de actividades recreativas en la alberca.</p>
-                    </div>
-                    <span class="lugar">Alberca</span>
-                </article>
-
-                <article class="actividad">
-                    <div class="hora">04:00 PM <span>05:00 PM</span></div>
-                    <div class="detalle">
-                        <h4>Tarde de juegos de mesa</h4>
-                        <p>Relájate con juegos clásicos y buena compañía.</p>
-                    </div>
-                    <span class="lugar">Salón recreativo</span>
-                </article>
-
-                <article class="actividad">
-                    <div class="hora">08:00 PM <span>09:00 PM</span></div>
-                    <div class="detalle">
-                        <h4>Despedida musical</h4>
-                        <p>Cierra el día con música en un ambiente tranquilo.</p>
-                    </div>
-                    <span class="lugar">Terraza</span>
-                </article>
+                    <?php $primero = false; ?>
+                <?php endforeach; ?>
 
             </div>
 
@@ -675,103 +387,6 @@
         </div>
 
     </footer>
-
-    <!-- ESTILOS -->
-    <style>
-        .actividad {
-            display: flex;
-            align-items: center;
-            gap: 24px;
-            padding: 24px;
-            background: #faf8f3;
-            border: 1px solid #e8e2d7;
-            transition: border-color .2s, transform .2s;
-        }
-
-        .actividad:hover {
-            border-color: #b38b4b;
-            transform: translateY(-2px);
-        }
-
-        .hora {
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-            min-width: 115px;
-            color: #173044;
-            font-size: 13px;
-            font-weight: 700;
-        }
-
-        .hora span {
-            color: #b38b4b;
-            font-size: 12px;
-            font-weight: 500;
-        }
-
-        .detalle {
-            flex: 1;
-        }
-
-        .detalle h4 {
-            font-family: 'Playfair Display', serif;
-            font-size: 21px;
-        }
-
-        .detalle p {
-            margin-top: 6px;
-            color: #66747a;
-            font-size: 13px;
-            line-height: 1.7;
-        }
-
-        .lugar {
-            padding: 8px 12px;
-            background: #f0ece3;
-            color: #66747a;
-            font-size: 11px;
-            white-space: nowrap;
-        }
-
-        @media (max-width: 640px) {
-            .actividad {
-                align-items: flex-start;
-                flex-direction: column;
-                gap: 12px;
-                padding: 20px;
-            }
-
-            .hora {
-                flex-direction: row;
-                align-items: center;
-                gap: 10px;
-                flex-wrap: wrap;
-            }
-
-            .lugar {
-                white-space: normal;
-            }
-        }
-    </style>
-
-    <!-- CAMBIAR DÍA -->
-    <script>
-        function mostrarDia(dia, boton) {
-            document.querySelectorAll('.dia-contenido').forEach(function (seccion) {
-                seccion.classList.add('hidden');
-            });
-
-            document.getElementById(dia).classList.remove('hidden');
-
-            document.querySelectorAll('.dia-btn').forEach(function (btn) {
-                btn.classList.remove('bg-[#173044]', 'text-white');
-                btn.classList.add('border', 'border-[#d8d0c2]', 'bg-[#faf8f3]');
-            });
-
-            boton.classList.remove('border', 'border-[#d8d0c2]', 'bg-[#faf8f3]');
-            boton.classList.add('bg-[#173044]', 'text-white');
-        }
-    </script>
 
 </body>
 </html>

@@ -1,3 +1,8 @@
+<?php
+session_start();
+$logueado = isset($_SESSION['id']);
+$esAdmin = ($_SESSION['rol'] ?? '') === 'administrador';
+?>
 
 <!DOCTYPE html>
 <html lang="es">
@@ -37,10 +42,32 @@
                 <a href="actividades.php" class="transition hover:text-[#b38b4b]">Actividades</a>
             </div>
 
-            <a href="habitaciones.php"
-               class="bg-[#173044] px-5 py-3 text-xs tracking-wider text-white transition hover:bg-[#294b60]">
-                RESERVAR
+            <div class="flex items-center gap-3">
+    <?php if ($logueado): ?>
+        <?php if ($esAdmin): ?>
+            <a href="admin/dashboard.php"
+               class="hidden border border-[#173044] px-4 py-3 text-xs tracking-wider transition hover:bg-[#173044] hover:text-white md:block">
+                PANEL
             </a>
+        <?php endif; ?>
+        <a href="cerrar_sesion.php"
+           class="hidden border border-[#173044] px-4 py-3 text-xs tracking-wider transition hover:bg-[#173044] hover:text-white md:block">
+            CERRAR SESIÓN
+        </a>
+    <?php else: ?>
+        <a href="login.php"
+           class="hidden border border-[#173044] px-4 py-3 text-xs tracking-wider transition hover:bg-[#173044] hover:text-white md:block">
+            INICIAR SESIÓN
+        </a>
+    <?php endif; ?>
+
+    <?php if (!$esAdmin): ?>
+    <a href="habitaciones.php"
+       class="bg-[#173044] px-5 py-3 text-xs tracking-wider text-white transition hover:bg-[#294b60]">
+        RESERVAR
+    </a>
+<?php endif; ?>
+</div>
 
         </nav>
     </header>

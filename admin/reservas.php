@@ -1,4 +1,41 @@
+<?php
 
+require_once __DIR__ . '/verificar_admin.php';
+require __DIR__ . '/../clases/Conexion.php';
+
+$db = new Conexion();
+$conn = $db->conectar();
+
+// Contadores de arriba
+$stmt = $conn->query("
+    SELECT COUNT(*) AS total,
+           COALESCE(SUM(estado = 'confirmada'), 0) AS confirmadas,
+           COALESCE(SUM(estado = 'pendiente'), 0)  AS pendientes,
+           COALESCE(SUM(estado = 'cancelada'), 0)  AS canceladas
+    FROM reservas
+");
+$cont = $stmt->fetch(PDO::FETCH_ASSOC);
+
+// Listado de reservas
+$stmt = $conn->query("
+    SELECT r.id, u.name AS cliente, h.numero AS habitacion,
+           r.fecha_entrada, r.fecha_salida, r.total, r.estado
+    FROM reservas r
+    JOIN users u ON u.id = r.user_id
+    JOIN habitaciones h ON h.id = r.habitacion_id
+    ORDER BY r.id DESC
+");
+$reservas = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+// Colores de la etiqueta según el estado
+function claseEstado($estado) {
+    switch ($estado) {
+        case 'confirmada': return 'bg-green-100 text-green-700';
+        case 'cancelada':  return 'bg-red-100 text-red-700';
+        default:           return 'bg-yellow-100 text-yellow-700';
+    }
+}
+?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -26,60 +63,9 @@
 
 <body class="min-h-screen text-[#263b49]">
 
-<div class="min-h-screen flex">
+<div class="min-h-screen md:flex">
 
-    <!-- MENÚ LATERAL -->
-    <aside class="w-64 bg-[#173044] text-white hidden md:flex flex-col">
-
-        <div class="px-7 py-8 border-b border-white/10">
-            <h1 class="text-3xl tracking-widest">MAREA</h1>
-
-            <p class="text-xs text-white/50 mt-2 tracking-widest uppercase">
-                Panel administrativo
-            </p>
-        </div>
-
-        <nav class="flex-1 px-4 py-7 space-y-2">
-
-            <a href="dashboard.php"
-                class="flex items-center gap-3 px-4 py-3 rounded-lg text-white/70 hover:bg-white/10 transition">
-                <span>▦</span> Dashboard
-            </a>
-
-            <a href="habitaciones.php"
-                class="flex items-center gap-3 px-4 py-3 rounded-lg text-white/70 hover:bg-white/10 transition">
-                <span>▣</span> Habitaciones
-            </a>
-
-            <a href="reservas.php"
-                class="flex items-center gap-3 px-4 py-3 rounded-lg bg-[#b38b4b] text-white">
-                <span>▤</span> Reservas
-            </a>
-
-            <a href="pagos.php"
-                class="flex items-center gap-3 px-4 py-3 rounded-lg text-white/70 hover:bg-white/10 transition">
-                <span>＄</span> Pagos
-            </a>
-
-            <a href="clientes.php"
-                class="flex items-center gap-3 px-4 py-3 rounded-lg text-white/70 hover:bg-white/10 transition">
-                <span>♙</span> Clientes
-            </a>
-
-            <a href="resenas.php"
-                class="block shrink-0 px-4 py-3 text-sm text-white/65 transition hover:bg-white/10 hover:text-white">
-                ★ &nbsp; Reseñas
-            </a>
-
-        </nav>
-
-        <div class="p-5 border-t border-white/10">
-            <a href="../index.php" class="text-sm text-white/60 hover:text-white transition">
-                ← Volver al sitio
-            </a>
-        </div>
-
-    </aside>
+    <?php require __DIR__ . '/menu.php'; ?>
 
     <!-- CONTENIDO -->
     <main class="flex-1 min-w-0">
@@ -122,25 +108,33 @@
 
                 <div class="bg-white rounded-xl p-6 border border-[#e8e3d9]">
                     <p class="text-sm text-gray-500">Total de reservas</p>
-                    <h3 class="text-3xl text-[#173044] mt-3">128</h3>
+                    <h3 class="text-3xl text-[#173044] mt-3">
+                        <?= (int)$cont['total'] ?>
+                    </h3>
                     <p class="text-xs text-gray-400 mt-2">Reservaciones registradas</p>
                 </div>
 
                 <div class="bg-white rounded-xl p-6 border border-[#e8e3d9]">
                     <p class="text-sm text-gray-500">Confirmadas</p>
-                    <h3 class="text-3xl text-green-700 mt-3">85</h3>
+                    <h3 class="text-3xl text-green-700 mt-3">
+                        <?= (int)$cont['confirmadas'] ?>
+                    </h3>
                     <p class="text-xs text-gray-400 mt-2">Reservas confirmadas</p>
                 </div>
 
                 <div class="bg-white rounded-xl p-6 border border-[#e8e3d9]">
                     <p class="text-sm text-gray-500">Pendientes</p>
-                    <h3 class="text-3xl text-[#b38b4b] mt-3">28</h3>
+                    <h3 class="text-3xl text-[#b38b4b] mt-3">
+                        <?= (int)$cont['pendientes'] ?>
+                    </h3>
                     <p class="text-xs text-gray-400 mt-2">Esperando confirmación</p>
                 </div>
 
                 <div class="bg-white rounded-xl p-6 border border-[#e8e3d9]">
                     <p class="text-sm text-gray-500">Canceladas</p>
-                    <h3 class="text-3xl text-red-700 mt-3">15</h3>
+                    <h3 class="text-3xl text-red-700 mt-3">
+                        <?= (int)$cont['canceladas'] ?>
+                    </h3>
                     <p class="text-xs text-gray-400 mt-2">Reservas canceladas</p>
                 </div>
 
@@ -200,95 +194,40 @@
 
                         <tbody id="tablaReservas" class="divide-y divide-[#eee9df]">
 
-                            <tr class="hover:bg-[#faf9f6]">
-                                <td class="px-6 py-5 font-semibold">#001</td>
-                                <td class="px-6 py-5">María López</td>
-                                <td class="px-6 py-5">101</td>
-                                <td class="px-6 py-5 whitespace-nowrap">20/11/2026</td>
-                                <td class="px-6 py-5 whitespace-nowrap">23/11/2026</td>
-                                <td class="px-6 py-5">$3,600.00</td>
-                                <td class="px-6 py-5">
-                                    <span class="bg-green-100 text-green-700 px-3 py-1 rounded-full text-xs">
-                                        Confirmada
-                                    </span>
-                                </td>
-                                <td class="px-6 py-5">
-                                    <button type="button" class="text-[#b38b4b] font-semibold">
-                                        Ver
-                                    </button>
-                                </td>
-                            </tr>
-
-                            <tr class="hover:bg-[#faf9f6]">
-                                <td class="px-6 py-5 font-semibold">#002</td>
-                                <td class="px-6 py-5">Carlos Ramírez</td>
-                                <td class="px-6 py-5">102</td>
-                                <td class="px-6 py-5 whitespace-nowrap">22/11/2026</td>
-                                <td class="px-6 py-5 whitespace-nowrap">25/11/2026</td>
-                                <td class="px-6 py-5">$5,400.00</td>
-                                <td class="px-6 py-5">
-                                    <span class="bg-yellow-100 text-yellow-700 px-3 py-1 rounded-full text-xs">
-                                        Pendiente
-                                    </span>
-                                </td>
-                                <td class="px-6 py-5">
-                                    <button type="button" class="text-[#b38b4b] font-semibold">
-                                        Ver
-                                    </button>
-                                </td>
-                            </tr>
-
-                            <tr class="hover:bg-[#faf9f6]">
-                                <td class="px-6 py-5 font-semibold">#003</td>
-                                <td class="px-6 py-5">Ana Martínez</td>
-                                <td class="px-6 py-5">104</td>
-                                <td class="px-6 py-5 whitespace-nowrap">18/11/2026</td>
-                                <td class="px-6 py-5 whitespace-nowrap">20/11/2026</td>
-                                <td class="px-6 py-5">$2,400.00</td>
-                                <td class="px-6 py-5">
-                                    <span class="bg-red-100 text-red-700 px-3 py-1 rounded-full text-xs">
-                                        Cancelada
-                                    </span>
-                                </td>
-                                <td class="px-6 py-5">
-                                    <button type="button" class="text-[#b38b4b] font-semibold">
-                                        Ver
-                                    </button>
-                                </td>
-                            </tr>
-
-                            <tr class="hover:bg-[#faf9f6]">
-                                <td class="px-6 py-5 font-semibold">#004</td>
-                                <td class="px-6 py-5">José Hernández</td>
-                                <td class="px-6 py-5">103</td>
-                                <td class="px-6 py-5 whitespace-nowrap">24/11/2026</td>
-                                <td class="px-6 py-5 whitespace-nowrap">27/11/2026</td>
-                                <td class="px-6 py-5">$7,500.00</td>
-                                <td class="px-6 py-5">
-                                    <span class="bg-green-100 text-green-700 px-3 py-1 rounded-full text-xs">
-                                        Confirmada
-                                    </span>
-                                </td>
-                                <td class="px-6 py-5">
-                                    <button type="button" class="text-[#b38b4b] font-semibold">
-                                        Ver
-                                    </button>
-                                </td>
-                            </tr>
+                            <?php foreach ($reservas as $r): ?>
+                                <tr class="hover:bg-[#faf9f6]">
+                                    <td class="px-6 py-5 font-semibold">#<?= (int)$r['id'] ?></td>
+                                    <td class="px-6 py-5"><?= htmlspecialchars($r['cliente']) ?></td>
+                                    <td class="px-6 py-5"><?= htmlspecialchars($r['habitacion']) ?></td>
+                                    <td class="px-6 py-5"><?= date('d/m/Y', strtotime($r['fecha_entrada'])) ?></td>
+                                    <td class="px-6 py-5"><?= date('d/m/Y', strtotime($r['fecha_salida'])) ?></td>
+                                    <td class="px-6 py-5">$<?= number_format((float)$r['total'], 2) ?></td>
+                                    <td class="px-6 py-5">
+                                        <span class="<?= claseEstado($r['estado']) ?> px-3 py-1 rounded-full text-xs">
+                                            <?= htmlspecialchars(ucfirst($r['estado'])) ?>
+                                        </span>
+                                    </td>
+                                    <td class="px-6 py-5">
+                                        <button type="button" class="text-[#b38b4b] font-semibold">
+                                            Ver
+                                        </button>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
 
                         </tbody>
 
                     </table>
 
-                    <p id="sinResultados" class="hidden p-8 text-center text-sm text-gray-400">
+                    <p id="sinResultados"
+                       class="<?= $reservas ? 'hidden ' : '' ?>p-8 text-center text-sm text-gray-400">
                         No se encontraron reservas.
                     </p>
 
                 </div>
 
                 <div class="p-5 border-t border-[#eee9df] flex justify-between items-center text-xs text-gray-400">
-                    <span>Mostrando 4 reservas de ejemplo</span>
-                    <span>Vista de demostración</span>
+                    <span>Mostrando <?= count($reservas) ?> reservas</span>
                 </div>
 
             </section>

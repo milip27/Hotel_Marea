@@ -1,3 +1,4 @@
+<?php require_once __DIR__ . '/verificar_admin.php'; ?>
 
 <!DOCTYPE html>
 <html lang="es">
@@ -18,60 +19,7 @@
 
 <div class="min-h-screen md:flex">
 
-    <!-- MENÚ LATERAL -->
-    <aside class="w-full bg-[#173044] text-white md:min-h-screen md:w-64 md:shrink-0">
-
-        <div class="border-b border-white/10 px-7 py-7">
-            <a href="../index.php" class="text-3xl tracking-[0.22em]"
-               style="font-family: 'Playfair Display', serif;">
-                MAREA
-            </a>
-            <p class="mt-2 text-[10px] tracking-[0.25em] text-white/45">
-                ADMINISTRACIÓN
-            </p>
-        </div>
-
-        <nav class="flex gap-2 overflow-x-auto p-4 md:block md:space-y-2">
-
-            <a href="dashboard.php"
-               class="block shrink-0 bg-white/10 px-4 py-3 text-sm text-[#e4c58e]">
-                ▦ &nbsp; Panel principal
-            </a>
-
-            <a href="habitaciones.php"
-               class="block shrink-0 px-4 py-3 text-sm text-white/65 transition hover:bg-white/10 hover:text-white">
-                ▣ &nbsp; Habitaciones
-            </a>
-
-            <a href="reservas.php"
-               class="block shrink-0 px-4 py-3 text-sm text-white/65 transition hover:bg-white/10 hover:text-white">
-                ▤ &nbsp; Reservaciones
-            </a>
-
-            <a href="pagos.php"
-               class="block shrink-0 px-4 py-3 text-sm text-white/65 transition hover:bg-white/10 hover:text-white">
-                $ &nbsp; Pagos
-            </a>
-
-            <a href="clientes.php"
-               class="block shrink-0 px-4 py-3 text-sm text-white/65 transition hover:bg-white/10 hover:text-white">
-                ♙ &nbsp; Clientes
-            </a>
-
-            <a href="resenas.php"
-               class="block shrink-0 px-4 py-3 text-sm text-white/65 transition hover:bg-white/10 hover:text-white">
-               ★ &nbsp; Reseñas
-            </a>
-
-        </nav>
-
-        <div class="hidden border-t border-white/10 p-6 md:block">
-            <a href="../index.php" class="text-xs text-white/50 transition hover:text-white">
-                ← Volver al sitio web
-            </a>
-        </div>
-
-    </aside>
+    <?php require __DIR__ . '/menu.php'; ?>
 
 
     <!-- CONTENIDO PRINCIPAL -->

@@ -1,4 +1,16 @@
+<?php
+session_start();
 
+// Si ya inició sesión, no tiene caso mostrar el registro
+if (isset($_SESSION['usuario'])) {
+    header('Location: index.php');
+    exit;
+}
+
+$errores = $_SESSION['errores'] ?? [];
+$viejo = $_SESSION['viejo'] ?? [];
+unset($_SESSION['errores'], $_SESSION['viejo']);
+?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -84,7 +96,18 @@
                     </p>
                 </div>
 
-                <form action="registro.php" method="POST" class="space-y-5">
+                <?php if ($errores): ?>
+                    <div class="mb-5 rounded-lg bg-red-50 p-4 text-sm text-red-700">
+                        <p class="mb-2 font-medium">Revisa los siguientes datos:</p>
+                        <ul class="list-inside list-disc space-y-1">
+                            <?php foreach ($errores as $error): ?>
+                                <li><?= htmlspecialchars($error) ?></li>
+                            <?php endforeach; ?>
+                        </ul>
+                    </div>
+                <?php endif; ?>
+
+                <form action="validar_registro.php" method="POST" class="space-y-5">
 
                     <!-- Nombre -->
                     <div>
@@ -96,6 +119,7 @@
                             type="text"
                             id="name"
                             name="name"
+                            value="<?= htmlspecialchars($viejo['name'] ?? '') ?>"
                             placeholder="Tu nombre completo"
                             autocomplete="name"
                             required
@@ -113,6 +137,7 @@
                             type="email"
                             id="email"
                             name="email"
+                            value="<?= htmlspecialchars($viejo['email'] ?? '') ?>"
                             placeholder="tu@correo.com"
                             autocomplete="email"
                             required
@@ -130,6 +155,7 @@
                             type="tel"
                             id="telefono"
                             name="telefono"
+                            value="<?= htmlspecialchars($viejo['telefono'] ?? '') ?>"
                             placeholder="Tu número de teléfono"
                             autocomplete="tel"
                             class="w-full rounded-lg border border-[#d9d9d2] bg-white px-4 py-3.5 text-sm outline-none transition placeholder:text-[#a5aaa7] focus:border-[#244b63] focus:ring-2 focus:ring-[#244b63]/10"

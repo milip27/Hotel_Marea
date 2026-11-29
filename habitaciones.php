@@ -1,3 +1,8 @@
+<?php
+session_start();
+$logueado = isset($_SESSION['id']);
+$esAdmin = ($_SESSION['rol'] ?? '') === 'administrador';
+?>
 
 <!DOCTYPE html>
 <html lang="es">
@@ -7,36 +12,61 @@
     <title>Habitaciones | MAREA Hotel</title>
 
     <script src="https://cdn.tailwindcss.com"></script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600;700&display=swap"
+          rel="stylesheet">
 </head>
 
 <body class="bg-[#f8f6f0] text-[#173044]">
 
-    <!-- Navegación -->
-    <header class="relative z-10 border-b border-[#e7e2d7] bg-[#f8f6f0]">
+    <!-- NAVEGACIÓN -->
+    <header class="sticky top-0 z-50 border-b border-[#e8e2d7] bg-[#faf8f3]/95 backdrop-blur"
+            style="font-family: 'DM Sans', sans-serif;">
 
-        <nav class="mx-auto flex max-w-7xl items-center justify-between px-6 py-6 lg:px-10">
+        <nav class="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 md:px-8">
 
-            <a href="index.php" class="font-serif text-3xl tracking-[0.18em]">
+            <a href="index.php" class="text-3xl tracking-[0.22em]"
+               style="font-family: 'Playfair Display', serif;">
                 MAREA
             </a>
 
             <div class="hidden items-center gap-7 text-sm md:flex">
                 <a href="index.php" class="transition hover:text-[#b38b4b]">Inicio</a>
-
                 <a href="habitaciones.php" class="border-b border-[#b38b4b] pb-1">Habitaciones</a>
-
                 <a href="informacion.php" class="transition hover:text-[#b38b4b]">El hotel</a>
-
                 <a href="actividades.php" class="transition hover:text-[#b38b4b]">Actividades</a>
             </div>
 
-            <a href="login.php"
-               class="border border-[#173044] px-5 py-3 text-xs tracking-wide transition hover:bg-[#173044] hover:text-white">
-                Iniciar sesión
-            </a>
+            <div class="flex items-center gap-3">
+                <?php if ($logueado): ?>
+                    <?php if ($esAdmin): ?>
+                        <a href="admin/dashboard.php"
+                           class="hidden border border-[#173044] px-4 py-3 text-xs tracking-wider transition hover:bg-[#173044] hover:text-white md:block">
+                            PANEL
+                        </a>
+                    <?php endif; ?>
+                    <a href="cerrar_sesion.php"
+                       class="hidden border border-[#173044] px-4 py-3 text-xs tracking-wider transition hover:bg-[#173044] hover:text-white md:block">
+                        CERRAR SESIÓN
+                    </a>
+                <?php else: ?>
+                    <a href="login.php"
+                       class="hidden border border-[#173044] px-4 py-3 text-xs tracking-wider transition hover:bg-[#173044] hover:text-white md:block">
+                        INICIAR SESIÓN
+                    </a>
+                <?php endif; ?>
+
+                <?php if (!$esAdmin): ?>
+    <a href="habitaciones.php"
+       class="bg-[#173044] px-5 py-3 text-xs tracking-wider text-white transition hover:bg-[#294b60]">
+        RESERVAR
+    </a>
+<?php endif; ?>
+            </div>
 
         </nav>
-
     </header>
 
 

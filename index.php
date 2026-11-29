@@ -1,3 +1,9 @@
+<?php
+session_start();
+
+$sesionIniciada = isset($_SESSION['id']);
+$esAdmin = ($_SESSION['rol'] ?? '') === 'administrador';
+?>
 
 <!DOCTYPE html>
 <html lang="es">
@@ -29,10 +35,32 @@
                 <a href="actividades.php" class="transition hover:text-stone-300">Actividades</a>
             </div>
 
-            <a href="login.php"
-                class="border border-white/70 px-5 py-2.5 text-sm transition hover:bg-white hover:text-stone-900">
-                Iniciar sesión
-            </a>
+            <div class="flex items-center gap-3">
+
+                <?php if ($esAdmin): ?>
+                    <a href="admin/dashboard.php"
+                        class="bg-white px-5 py-2.5 text-sm font-medium text-stone-900 transition hover:bg-stone-200">
+                        Panel
+                    </a>
+                <?php endif; ?>
+
+                <?php if ($sesionIniciada): ?>
+
+                    <a href="cerrar_sesion.php"
+                        class="border border-white/70 px-5 py-2.5 text-sm transition hover:bg-white hover:text-stone-900">
+                        Cerrar sesión
+                    </a>
+
+                <?php else: ?>
+
+                    <a href="login.php"
+                        class="border border-white/70 px-5 py-2.5 text-sm transition hover:bg-white hover:text-stone-900">
+                        Iniciar sesión
+                    </a>
+
+                <?php endif; ?>
+
+            </div>
 
         </nav>
     </header>
