@@ -1,4 +1,83 @@
 
+<?php
+require_once __DIR__ . '/verificar_admin.php';
+require_once __DIR__ . '/../clases/Conexion.php';
+
+function escapar($valor)
+{
+    return htmlspecialchars((string) $valor, ENT_QUOTES, 'UTF-8');
+}
+
+try {
+    $conexion = (new Conexion())->conectar();
+
+    // Obtener habitaciones y sus tipos
+    $consulta = $conexion->query("
+        SELECT
+            h.id,
+            h.numero,
+            h.capacidad,
+            h.precio,
+            h.descripcion,
+            h.estado,
+            t.nombre AS tipo
+        FROM habitaciones h
+        INNER JOIN tipos_habitacion t
+            ON h.tipo_habitacion_id = t.id
+        ORDER BY h.numero ASC
+    ");
+
+    $habitaciones = $consulta->fetchAll();
+
+    // Calcular estadísticas
+    $total = count($habitaciones);
+    $disponibles = 0;
+    $ocupadas = 0;
+    $mantenimiento = 0;
+
+    foreach ($habitaciones as $habitacion) {
+        switch (strtolower($habitacion['estado'])) {
+            case 'disponible':
+                $disponibles++;
+                break;
+
+            case 'ocupada':
+                $ocupadas++;
+                break;
+
+            case 'mantenimiento':
+                $mantenimiento++;
+                break;
+        }
+    }
+
+    $error = null;
+
+} catch (Throwable $e) {
+    error_log($e->getMessage());
+    $habitaciones = [];
+    $total = $disponibles = $ocupadas = $mantenimiento = 0;
+    $error = 'No fue posible cargar las habitaciones.';
+}
+
+function mostrarEstado($estado)
+{
+    $estado = strtolower($estado);
+
+    $estilos = [
+        'disponible' => 'bg-green-100 text-green-700',
+        'ocupada' => 'bg-red-100 text-red-700',
+        'mantenimiento' => 'bg-yellow-100 text-yellow-700'
+    ];
+
+    $clase = $estilos[$estado] ?? 'bg-gray-100 text-gray-700';
+
+    return '<span class="' . $clase . ' px-3 py-1 rounded-full text-xs">'
+        . escapar(ucfirst($estado)) .
+        '</span>';
+}
+?>
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -26,64 +105,12 @@
 
 <body class="min-h-screen text-[#263b49]">
 
-<div class="min-h-screen flex">
+<div class="min-h-screen md:flex">
 
-    <!-- MENÚ LATERAL -->
-    <aside class="w-64 bg-[#173044] text-white hidden md:flex flex-col">
+    <?php require __DIR__ . '/menu.php'; ?>
 
-        <div class="px-7 py-8 border-b border-white/10">
-            <h1 class="text-3xl tracking-widest">MAREA</h1>
-            <p class="text-xs text-white/50 mt-2 tracking-widest uppercase">
-                Panel administrativo
-            </p>
-        </div>
-
-        <nav class="flex-1 px-4 py-7 space-y-2">
-
-            <a href="dashboard.php"
-               class="flex items-center gap-3 px-4 py-3 rounded-lg text-white/70 hover:bg-white/10 hover:text-white transition">
-                <span>▦</span> Dashboard
-            </a>
-
-            <a href="habitaciones.php"
-               class="flex items-center gap-3 px-4 py-3 rounded-lg bg-[#b38b4b] text-white">
-                <span>▣</span> Habitaciones
-            </a>
-
-            <a href="reservas.php"
-               class="flex items-center gap-3 px-4 py-3 rounded-lg text-white/70 hover:bg-white/10 hover:text-white transition">
-                <span>▤</span> Reservas
-            </a>
-
-            <a href="pagos.php"
-               class="flex items-center gap-3 px-4 py-3 rounded-lg text-white/70 hover:bg-white/10 hover:text-white transition">
-                <span>＄</span> Pagos
-            </a>
-
-            <a href="clientes.php"
-               class="flex items-center gap-3 px-4 py-3 rounded-lg text-white/70 hover:bg-white/10 hover:text-white transition">
-                <span>♙</span> Clientes
-            </a>
-
-            <a href="resenas.php"
-                class="block shrink-0 px-4 py-3 text-sm text-white/65 transition hover:bg-white/10 hover:text-white">
-                ★ &nbsp; Reseñas
-            </a>
-
-        </nav>
-
-        <div class="p-5 border-t border-white/10">
-            <a href="../index.php" class="text-sm text-white/60 hover:text-white transition">
-                ← Volver al sitio
-            </a>
-        </div>
-
-    </aside>
-
-    <!-- CONTENIDO PRINCIPAL -->
     <main class="flex-1 min-w-0">
 
-        <!-- ENCABEZADO -->
         <header class="bg-white border-b border-[#e8e3d9] px-6 md:px-10 py-5 flex justify-between items-center">
             <div>
                 <p class="text-xs uppercase tracking-widest text-[#b38b4b]">
@@ -100,7 +127,6 @@
 
         <div class="p-6 md:p-10">
 
-            <!-- TÍTULO -->
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
                 <div>
                     <h1 class="text-3xl md:text-4xl text-[#173044]">
@@ -110,53 +136,51 @@
                         Consulta y administra las habitaciones del hotel.
                     </p>
                 </div>
-
-                <button type="button"
-                    class="bg-[#173044] hover:bg-[#25465e] text-white px-5 py-3 rounded-lg text-sm font-semibold transition">
-                    + Agregar habitación
-                </button>
             </div>
 
-            <!-- TARJETAS DE ESTADÍSTICAS -->
+            <?php if ($error): ?>
+                <div class="bg-red-100 text-red-700 p-4 rounded-lg mb-6">
+                    <?= escapar($error) ?>
+                </div>
+            <?php endif; ?>
+
             <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 mb-8">
 
                 <div class="bg-white rounded-xl p-6 border border-[#e8e3d9]">
                     <p class="text-sm text-gray-500">Total de habitaciones</p>
-                    <h3 class="text-3xl text-[#173044] mt-3">32</h3>
+                    <h3 class="text-3xl text-[#173044] mt-3"><?= $total ?></h3>
                     <p class="text-xs text-gray-400 mt-2">Habitaciones registradas</p>
                 </div>
 
                 <div class="bg-white rounded-xl p-6 border border-[#e8e3d9]">
                     <p class="text-sm text-gray-500">Disponibles</p>
-                    <h3 class="text-3xl text-green-700 mt-3">18</h3>
+                    <h3 class="text-3xl text-green-700 mt-3"><?= $disponibles ?></h3>
                     <p class="text-xs text-gray-400 mt-2">Listas para reservar</p>
                 </div>
 
                 <div class="bg-white rounded-xl p-6 border border-[#e8e3d9]">
                     <p class="text-sm text-gray-500">Ocupadas</p>
-                    <h3 class="text-3xl text-[#b38b4b] mt-3">11</h3>
+                    <h3 class="text-3xl text-[#b38b4b] mt-3"><?= $ocupadas ?></h3>
                     <p class="text-xs text-gray-400 mt-2">Actualmente en uso</p>
                 </div>
 
                 <div class="bg-white rounded-xl p-6 border border-[#e8e3d9]">
                     <p class="text-sm text-gray-500">Mantenimiento</p>
-                    <h3 class="text-3xl text-red-700 mt-3">3</h3>
+                    <h3 class="text-3xl text-red-700 mt-3"><?= $mantenimiento ?></h3>
                     <p class="text-xs text-gray-400 mt-2">Fuera de servicio</p>
                 </div>
 
             </div>
 
-            <!-- TABLA -->
             <section class="bg-white rounded-xl border border-[#e8e3d9] overflow-hidden">
 
                 <div class="p-6 border-b border-[#eee9df]">
                     <h2 class="text-xl text-[#173044]">Listado de habitaciones</h2>
                     <p class="text-sm text-gray-400 mt-1">
-                        Información general de las habitaciones del hotel.
+                        Información obtenida de la base de datos.
                     </p>
                 </div>
 
-                <!-- FILTROS -->
                 <div class="p-5 flex flex-col sm:flex-row gap-3 justify-between">
 
                     <input
@@ -168,7 +192,7 @@
 
                     <select
                         id="filtroEstado"
-                        class="border border-[#e8e3d9] rounded-lg px-4 py-2.5 text-sm text-gray-600 focus:outline-none"
+                        class="border border-[#e8e3d9] rounded-lg px-4 py-2.5 text-sm text-gray-600"
                     >
                         <option value="todos">Todos los estados</option>
                         <option value="disponible">Disponible</option>
@@ -188,79 +212,51 @@
                                 <th class="px-6 py-4">Capacidad</th>
                                 <th class="px-6 py-4">Precio por noche</th>
                                 <th class="px-6 py-4">Estado</th>
-                                <th class="px-6 py-4">Acciones</th>
                             </tr>
                         </thead>
 
                         <tbody id="tablaHabitaciones" class="divide-y divide-[#eee9df]">
 
-                            <tr class="fila-habitacion hover:bg-[#faf9f6]" data-estado="disponible">
-                                <td class="px-6 py-5 font-semibold">101</td>
-                                <td class="px-6 py-5">Sencilla</td>
-                                <td class="px-6 py-5">2 personas</td>
-                                <td class="px-6 py-5">$1,200.00</td>
-                                <td class="px-6 py-5">
-                                    <span class="bg-green-100 text-green-700 px-3 py-1 rounded-full text-xs">Disponible</span>
-                                </td>
-                                <td class="px-6 py-5 whitespace-nowrap">
-                                    <button type="button" class="text-[#b38b4b] font-semibold mr-3">Editar</button>
-                                    <button type="button" class="text-red-600 font-semibold">Eliminar</button>
-                                </td>
-                            </tr>
+                            <?php foreach ($habitaciones as $habitacion): ?>
+                                <tr class="fila-habitacion hover:bg-[#faf9f6]"
+                                    data-estado="<?= escapar(strtolower($habitacion['estado'])) ?>">
 
-                            <tr class="fila-habitacion hover:bg-[#faf9f6]" data-estado="ocupada">
-                                <td class="px-6 py-5 font-semibold">102</td>
-                                <td class="px-6 py-5">Doble</td>
-                                <td class="px-6 py-5">4 personas</td>
-                                <td class="px-6 py-5">$1,800.00</td>
-                                <td class="px-6 py-5">
-                                    <span class="bg-red-100 text-red-700 px-3 py-1 rounded-full text-xs">Ocupada</span>
-                                </td>
-                                <td class="px-6 py-5 whitespace-nowrap">
-                                    <button type="button" class="text-[#b38b4b] font-semibold mr-3">Editar</button>
-                                    <button type="button" class="text-red-600 font-semibold">Eliminar</button>
-                                </td>
-                            </tr>
+                                    <td class="px-6 py-5 font-semibold">
+                                        <?= escapar($habitacion['numero']) ?>
+                                    </td>
 
-                            <tr class="fila-habitacion hover:bg-[#faf9f6]" data-estado="mantenimiento">
-                                <td class="px-6 py-5 font-semibold">103</td>
-                                <td class="px-6 py-5">Suite</td>
-                                <td class="px-6 py-5">2 personas</td>
-                                <td class="px-6 py-5">$2,500.00</td>
-                                <td class="px-6 py-5">
-                                    <span class="bg-yellow-100 text-yellow-700 px-3 py-1 rounded-full text-xs">Mantenimiento</span>
-                                </td>
-                                <td class="px-6 py-5 whitespace-nowrap">
-                                    <button type="button" class="text-[#b38b4b] font-semibold mr-3">Editar</button>
-                                    <button type="button" class="text-red-600 font-semibold">Eliminar</button>
-                                </td>
-                            </tr>
+                                    <td class="px-6 py-5">
+                                        <?= escapar($habitacion['tipo']) ?>
+                                    </td>
 
-                            <tr class="fila-habitacion hover:bg-[#faf9f6]" data-estado="disponible">
-                                <td class="px-6 py-5 font-semibold">104</td>
-                                <td class="px-6 py-5">Sencilla</td>
-                                <td class="px-6 py-5">2 personas</td>
-                                <td class="px-6 py-5">$1,200.00</td>
-                                <td class="px-6 py-5">
-                                    <span class="bg-green-100 text-green-700 px-3 py-1 rounded-full text-xs">Disponible</span>
-                                </td>
-                                <td class="px-6 py-5 whitespace-nowrap">
-                                    <button type="button" class="text-[#b38b4b] font-semibold mr-3">Editar</button>
-                                    <button type="button" class="text-red-600 font-semibold">Eliminar</button>
-                                </td>
-                            </tr>
+                                    <td class="px-6 py-5">
+                                        <?= (int) $habitacion['capacidad'] ?> personas
+                                    </td>
+
+                                    <td class="px-6 py-5">
+                                        $<?= number_format((float) $habitacion['precio'], 2) ?>
+                                    </td>
+
+                                    <td class="px-6 py-5">
+                                        <?= mostrarEstado($habitacion['estado']) ?>
+                                    </td>
+
+                                </tr>
+                            <?php endforeach; ?>
 
                         </tbody>
                     </table>
 
-                    <p id="sinResultados" class="hidden p-8 text-center text-sm text-gray-400">
-                        No se encontraron habitaciones.
+                    <p id="sinResultados"
+                       class="<?= count($habitaciones) > 0 ? 'hidden' : '' ?> p-8 text-center text-sm text-gray-400">
+                        No hay habitaciones registradas.
                     </p>
                 </div>
 
-                <div class="p-5 border-t border-[#eee9df] flex justify-between items-center text-xs text-gray-400">
-                    <span id="contadorHabitaciones">Mostrando 4 habitaciones de ejemplo</span>
-                    <span>Vista de demostración</span>
+                <div class="p-5 border-t border-[#eee9df] text-xs text-gray-400">
+                    <span id="contadorHabitaciones">
+                        Mostrando <?= $total ?> habitaciones
+                    </span>
                 </div>
 
             </section>
@@ -283,15 +279,13 @@
         let visibles = 0;
 
         filas.forEach(fila => {
-            const numero = fila.cells[0].textContent.toLowerCase();
-            const tipo = fila.cells[1].textContent.toLowerCase();
+            const contenido = fila.textContent.toLowerCase();
             const estado = fila.dataset.estado;
 
-            const coincideTexto =
-                numero.includes(busqueda) || tipo.includes(busqueda);
-
+            const coincideTexto = contenido.includes(busqueda);
             const coincideEstado =
-                estadoSeleccionado === 'todos' || estado === estadoSeleccionado;
+                estadoSeleccionado === 'todos' ||
+                estado === estadoSeleccionado;
 
             const mostrar = coincideTexto && coincideEstado;
 
@@ -303,7 +297,7 @@
         sinResultados.classList.toggle('hidden', visibles !== 0);
 
         contador.textContent =
-            `Mostrando ${visibles} de ${filas.length} habitaciones de ejemplo`;
+            `Mostrando ${visibles} de ${filas.length} habitaciones`;
     }
 
     buscador.addEventListener('input', filtrarHabitaciones);

@@ -86,7 +86,7 @@
                     </p>
                 </div>
 
-                <form action="login.php" method="POST" class="space-y-6">
+                <form action="validar_login.php" method="POST" class="space-y-6">
 
                     <!-- Correo -->
                     <div>

@@ -1,4 +1,9 @@
+<?php
+session_start();
 
+$error = $_SESSION['error_registro'] ?? '';
+unset($_SESSION['error_registro']);
+?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -84,7 +89,13 @@
                     </p>
                 </div>
 
-                <form action="registro.php" method="POST" class="space-y-5">
+                <?php if ($error): ?>
+                    <div class="mb-5 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+                    <?= htmlspecialchars($error) ?>
+                    </div>
+                <?php endif; ?>
+
+                <form action="validar_registro.php" method="POST" class="space-y-5">
 
                     <!-- Nombre -->
                     <div>
