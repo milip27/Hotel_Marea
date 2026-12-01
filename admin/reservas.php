@@ -1,4 +1,67 @@
+<?php
+session_start();
+if (file_exists(__DIR__ . '/verificar_admin.php')) {
+    require_once __DIR__ . '/verificar_admin.php';
+}
+require_once __DIR__ . '/../clases/conexion.php';
 
+$mensajeExito = '';
+$mensajeError = '';
+
+$busqueda = trim($_GET['buscar'] ?? '');
+$estado   = trim($_GET['estado'] ?? '');
+
+$resumen = [
+    'total_reservas' => 0,
+    'confirmadas'    => 0,
+    'pendientes'     => 0,
+    'canceladas'     => 0,
+];
+$reservas = [];
+
+try {
+    $db = (new Conexion())->conectar();
+
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['cancelar_reserva'])) {
+        $reservaIdCancelar = (int)($_POST['reserva_id'] ?? 0);
+        if ($reservaIdCancelar > 0) {
+            try {
+                $stmtCancel = $db->prepare('CALL sp_cancelar_reserva(:reserva_id)');
+                $stmtCancel->execute([':reserva_id' => $reservaIdCancelar]);
+                $stmtCancel->closeCursor();
+                $mensajeExito = 'Reservación cancelada correctamente.';
+            } catch (PDOException $e) {
+                $mensajeError = $e->getMessage();
+            }
+        }
+    }
+
+    $stmtResumen = $db->prepare('CALL sp_resumen_reservas()');
+    $stmtResumen->execute();
+    $filaResumen = $stmtResumen->fetch();
+    $stmtResumen->closeCursor();
+
+    if ($filaResumen) {
+        $resumen = [
+            'total_reservas' => (int)($filaResumen['total_reservas'] ?? 0),
+            'confirmadas'    => (int)($filaResumen['confirmadas'] ?? 0),
+            'pendientes'     => (int)($filaResumen['pendientes'] ?? 0),
+            'canceladas'     => (int)($filaResumen['canceladas'] ?? 0),
+        ];
+    }
+
+    $stmtLista = $db->prepare('CALL sp_listar_reservas(:busqueda, :estado)');
+    $stmtLista->execute([
+        ':busqueda' => $busqueda,
+        ':estado'   => $estado,
+    ]);
+    $reservas = $stmtLista->fetchAll();
+    $stmtLista->closeCursor();
+} catch (Throwable $e) {
+    error_log($e->getMessage());
+    $mensajeError = 'Ocurrió un error al consultar las reservaciones.';
+}
+?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -28,7 +91,6 @@
 
 <div class="min-h-screen flex">
 
-    <!-- MENÚ LATERAL -->
     <aside class="w-64 bg-[#173044] text-white hidden md:flex flex-col">
 
         <div class="px-7 py-8 border-b border-white/10">
@@ -81,10 +143,8 @@
 
     </aside>
 
-    <!-- CONTENIDO -->
     <main class="flex-1 min-w-0">
 
-        <!-- ENCABEZADO -->
         <header class="bg-white border-b border-[#e8e3d9] px-6 md:px-10 py-5 flex justify-between items-center">
 
             <div>
@@ -106,7 +166,6 @@
 
         <div class="p-6 md:p-10">
 
-            <!-- TÍTULO -->
             <div class="mb-8">
                 <h1 class="text-3xl md:text-4xl text-[#173044]">
                     Gestión de reservas
@@ -117,36 +176,46 @@
                 </p>
             </div>
 
-            <!-- ESTADÍSTICAS -->
+            <?php if ($mensajeExito !== ''): ?>
+                <div class="mb-6 rounded-lg border-l-4 border-green-600 bg-green-50 p-4 text-sm text-green-800">
+                    <?= htmlspecialchars($mensajeExito, ENT_QUOTES, 'UTF-8') ?>
+                </div>
+            <?php endif; ?>
+
+            <?php if ($mensajeError !== ''): ?>
+                <div class="mb-6 rounded-lg border-l-4 border-red-600 bg-red-50 p-4 text-sm text-red-800">
+                    <?= htmlspecialchars($mensajeError, ENT_QUOTES, 'UTF-8') ?>
+                </div>
+            <?php endif; ?>
+
             <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 mb-8">
 
                 <div class="bg-white rounded-xl p-6 border border-[#e8e3d9]">
                     <p class="text-sm text-gray-500">Total de reservas</p>
-                    <h3 class="text-3xl text-[#173044] mt-3">128</h3>
+                    <h3 class="text-3xl text-[#173044] mt-3"><?= $resumen['total_reservas'] ?></h3>
                     <p class="text-xs text-gray-400 mt-2">Reservaciones registradas</p>
                 </div>
 
                 <div class="bg-white rounded-xl p-6 border border-[#e8e3d9]">
                     <p class="text-sm text-gray-500">Confirmadas</p>
-                    <h3 class="text-3xl text-green-700 mt-3">85</h3>
+                    <h3 class="text-3xl text-green-700 mt-3"><?= $resumen['confirmadas'] ?></h3>
                     <p class="text-xs text-gray-400 mt-2">Reservas confirmadas</p>
                 </div>
 
                 <div class="bg-white rounded-xl p-6 border border-[#e8e3d9]">
                     <p class="text-sm text-gray-500">Pendientes</p>
-                    <h3 class="text-3xl text-[#b38b4b] mt-3">28</h3>
+                    <h3 class="text-3xl text-[#b38b4b] mt-3"><?= $resumen['pendientes'] ?></h3>
                     <p class="text-xs text-gray-400 mt-2">Esperando confirmación</p>
                 </div>
 
                 <div class="bg-white rounded-xl p-6 border border-[#e8e3d9]">
                     <p class="text-sm text-gray-500">Canceladas</p>
-                    <h3 class="text-3xl text-red-700 mt-3">15</h3>
+                    <h3 class="text-3xl text-red-700 mt-3"><?= $resumen['canceladas'] ?></h3>
                     <p class="text-xs text-gray-400 mt-2">Reservas canceladas</p>
                 </div>
 
             </div>
 
-            <!-- TABLA DE RESERVAS -->
             <section class="bg-white rounded-xl border border-[#e8e3d9] overflow-hidden">
 
                 <div class="p-6 border-b border-[#eee9df]">
@@ -159,27 +228,36 @@
                     </p>
                 </div>
 
-                <!-- FILTROS -->
-                <div class="p-5 flex flex-col sm:flex-row gap-3 justify-between">
+                <form method="GET" class="p-5 flex flex-col sm:flex-row gap-3 justify-between">
 
                     <input
                         id="buscarReserva"
+                        name="buscar"
                         type="text"
-                        placeholder="Buscar por cliente o reserva..."
+                        value="<?= htmlspecialchars($busqueda, ENT_QUOTES, 'UTF-8') ?>"
+                        placeholder="Buscar por cliente, folio o habitación..."
                         class="border border-[#e8e3d9] rounded-lg px-4 py-2.5 text-sm w-full sm:max-w-xs focus:outline-none focus:border-[#b38b4b]"
                     >
 
-                    <select
-                        id="filtroEstado"
-                        class="border border-[#e8e3d9] rounded-lg px-4 py-2.5 text-sm text-gray-600 focus:outline-none"
-                    >
-                        <option value="">Todos los estados</option>
-                        <option value="Pendiente">Pendiente</option>
-                        <option value="Confirmada">Confirmada</option>
-                        <option value="Cancelada">Cancelada</option>
-                    </select>
+                    <div class="flex gap-2">
+                        <select
+                            id="filtroEstado"
+                            name="estado"
+                            class="border border-[#e8e3d9] rounded-lg px-4 py-2.5 text-sm text-gray-600 focus:outline-none"
+                        >
+                            <option value="">Todos los estados</option>
+                            <option value="pendiente" <?= strtolower($estado) === 'pendiente' ? 'selected' : '' ?>>Pendiente</option>
+                            <option value="confirmada" <?= strtolower($estado) === 'confirmada' ? 'selected' : '' ?>>Confirmada</option>
+                            <option value="cancelada" <?= strtolower($estado) === 'cancelada' ? 'selected' : '' ?>>Cancelada</option>
+                        </select>
 
-                </div>
+                        <button type="submit"
+                            class="rounded-lg bg-[#173044] px-4 py-2.5 text-xs uppercase tracking-wider text-white hover:bg-[#b38b4b]">
+                            Filtrar
+                        </button>
+                    </div>
+
+                </form>
 
                 <div class="overflow-x-auto">
 
@@ -199,96 +277,74 @@
                         </thead>
 
                         <tbody id="tablaReservas" class="divide-y divide-[#eee9df]">
-
-                            <tr class="hover:bg-[#faf9f6]">
-                                <td class="px-6 py-5 font-semibold">#001</td>
-                                <td class="px-6 py-5">María López</td>
-                                <td class="px-6 py-5">101</td>
-                                <td class="px-6 py-5 whitespace-nowrap">20/11/2026</td>
-                                <td class="px-6 py-5 whitespace-nowrap">23/11/2026</td>
-                                <td class="px-6 py-5">$3,600.00</td>
-                                <td class="px-6 py-5">
-                                    <span class="bg-green-100 text-green-700 px-3 py-1 rounded-full text-xs">
-                                        Confirmada
-                                    </span>
-                                </td>
-                                <td class="px-6 py-5">
-                                    <button type="button" class="text-[#b38b4b] font-semibold">
-                                        Ver
-                                    </button>
-                                </td>
-                            </tr>
-
-                            <tr class="hover:bg-[#faf9f6]">
-                                <td class="px-6 py-5 font-semibold">#002</td>
-                                <td class="px-6 py-5">Carlos Ramírez</td>
-                                <td class="px-6 py-5">102</td>
-                                <td class="px-6 py-5 whitespace-nowrap">22/11/2026</td>
-                                <td class="px-6 py-5 whitespace-nowrap">25/11/2026</td>
-                                <td class="px-6 py-5">$5,400.00</td>
-                                <td class="px-6 py-5">
-                                    <span class="bg-yellow-100 text-yellow-700 px-3 py-1 rounded-full text-xs">
-                                        Pendiente
-                                    </span>
-                                </td>
-                                <td class="px-6 py-5">
-                                    <button type="button" class="text-[#b38b4b] font-semibold">
-                                        Ver
-                                    </button>
-                                </td>
-                            </tr>
-
-                            <tr class="hover:bg-[#faf9f6]">
-                                <td class="px-6 py-5 font-semibold">#003</td>
-                                <td class="px-6 py-5">Ana Martínez</td>
-                                <td class="px-6 py-5">104</td>
-                                <td class="px-6 py-5 whitespace-nowrap">18/11/2026</td>
-                                <td class="px-6 py-5 whitespace-nowrap">20/11/2026</td>
-                                <td class="px-6 py-5">$2,400.00</td>
-                                <td class="px-6 py-5">
-                                    <span class="bg-red-100 text-red-700 px-3 py-1 rounded-full text-xs">
-                                        Cancelada
-                                    </span>
-                                </td>
-                                <td class="px-6 py-5">
-                                    <button type="button" class="text-[#b38b4b] font-semibold">
-                                        Ver
-                                    </button>
-                                </td>
-                            </tr>
-
-                            <tr class="hover:bg-[#faf9f6]">
-                                <td class="px-6 py-5 font-semibold">#004</td>
-                                <td class="px-6 py-5">José Hernández</td>
-                                <td class="px-6 py-5">103</td>
-                                <td class="px-6 py-5 whitespace-nowrap">24/11/2026</td>
-                                <td class="px-6 py-5 whitespace-nowrap">27/11/2026</td>
-                                <td class="px-6 py-5">$7,500.00</td>
-                                <td class="px-6 py-5">
-                                    <span class="bg-green-100 text-green-700 px-3 py-1 rounded-full text-xs">
-                                        Confirmada
-                                    </span>
-                                </td>
-                                <td class="px-6 py-5">
-                                    <button type="button" class="text-[#b38b4b] font-semibold">
-                                        Ver
-                                    </button>
-                                </td>
-                            </tr>
-
+                            <?php if (count($reservas) === 0): ?>
+                                <tr>
+                                    <td colspan="8" class="px-6 py-8 text-center text-sm text-gray-400">
+                                        No se encontraron reservas.
+                                    </td>
+                                </tr>
+                            <?php else: ?>
+                                <?php foreach ($reservas as $res): ?>
+                                    <?php
+                                        $estadoLower = strtolower((string)$res['estado']);
+                                        $badgeClass = match ($estadoLower) {
+                                            'confirmada' => 'bg-green-100 text-green-700',
+                                            'pendiente'  => 'bg-yellow-100 text-yellow-700',
+                                            'cancelada'  => 'bg-red-100 text-red-700',
+                                            default      => 'bg-gray-100 text-gray-700',
+                                        };
+                                    ?>
+                                    <tr class="hover:bg-[#faf9f6]">
+                                        <td class="px-6 py-5 font-semibold">
+                                            #<?= (int)$res['id'] ?>
+                                        </td>
+                                        <td class="px-6 py-5">
+                                            <div class="font-medium"><?= htmlspecialchars($res['cliente_nombre'], ENT_QUOTES, 'UTF-8') ?></div>
+                                            <div class="text-xs text-gray-400"><?= htmlspecialchars($res['cliente_email'], ENT_QUOTES, 'UTF-8') ?></div>
+                                        </td>
+                                        <td class="px-6 py-5">
+                                            <?= htmlspecialchars($res['habitacion_numero'], ENT_QUOTES, 'UTF-8') ?> —
+                                            <?= htmlspecialchars($res['tipo_habitacion'], ENT_QUOTES, 'UTF-8') ?>
+                                        </td>
+                                        <td class="px-6 py-5 whitespace-nowrap">
+                                            <?= htmlspecialchars(date('d/m/Y', strtotime($res['fecha_entrada'])), ENT_QUOTES, 'UTF-8') ?>
+                                        </td>
+                                        <td class="px-6 py-5 whitespace-nowrap">
+                                            <?= htmlspecialchars(date('d/m/Y', strtotime($res['fecha_salida'])), ENT_QUOTES, 'UTF-8') ?>
+                                        </td>
+                                        <td class="px-6 py-5 whitespace-nowrap">
+                                            $<?= number_format((float)$res['total'], 2) ?>
+                                        </td>
+                                        <td class="px-6 py-5">
+                                            <span class="<?= $badgeClass ?> px-3 py-1 rounded-full text-xs">
+                                                <?= htmlspecialchars(ucfirst($estadoLower), ENT_QUOTES, 'UTF-8') ?>
+                                            </span>
+                                        </td>
+                                        <td class="px-6 py-5 whitespace-nowrap">
+                                            <?php if ($estadoLower !== 'cancelada'): ?>
+                                                <form method="POST" onsubmit="return confirm('¿Cancelar esta reservación?');" class="inline">
+                                                    <input type="hidden" name="reserva_id" value="<?= (int)$res['id'] ?>">
+                                                    <button type="submit" name="cancelar_reserva" value="1"
+                                                        class="text-red-600 hover:underline font-semibold text-xs uppercase tracking-wider">
+                                                        Cancelar
+                                                    </button>
+                                                </form>
+                                            <?php else: ?>
+                                                <span class="text-xs text-gray-400">—</span>
+                                            <?php endif; ?>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
                         </tbody>
 
                     </table>
 
-                    <p id="sinResultados" class="hidden p-8 text-center text-sm text-gray-400">
-                        No se encontraron reservas.
-                    </p>
-
                 </div>
 
                 <div class="p-5 border-t border-[#eee9df] flex justify-between items-center text-xs text-gray-400">
-                    <span>Mostrando 4 reservas de ejemplo</span>
-                    <span>Vista de demostración</span>
+                    <span>Mostrando <?= count($reservas) ?> reserva(s)</span>
+                    <span>Módulo Reservaciones — MAREA</span>
                 </div>
 
             </section>
@@ -297,42 +353,6 @@
     </main>
 
 </div>
-
-<script>
-    // Filtros visuales de la tabla
-    const buscarReserva = document.getElementById('buscarReserva');
-    const filtroEstado = document.getElementById('filtroEstado');
-    const filas = document.querySelectorAll('#tablaReservas tr');
-    const sinResultados = document.getElementById('sinResultados');
-
-    function filtrarReservas() {
-
-        const busqueda = buscarReserva.value.toLowerCase();
-        const estado = filtroEstado.value.toLowerCase();
-
-        let visibles = 0;
-
-        filas.forEach(fila => {
-
-            const contenido = fila.textContent.toLowerCase();
-            const coincideBusqueda = contenido.includes(busqueda);
-            const coincideEstado = estado === '' || contenido.includes(estado);
-
-            if (coincideBusqueda && coincideEstado) {
-                fila.classList.remove('hidden');
-                visibles++;
-            } else {
-                fila.classList.add('hidden');
-            }
-
-        });
-
-        sinResultados.classList.toggle('hidden', visibles !== 0);
-    }
-
-    buscarReserva.addEventListener('input', filtrarReservas);
-    filtroEstado.addEventListener('change', filtrarReservas);
-</script>
 
 </body>
 </html>

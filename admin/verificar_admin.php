@@ -1,12 +1,11 @@
-
 <?php
-session_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
-// Verificar que exista una sesión de administrador
-if (
-    !isset($_SESSION['id']) ||
-    ($_SESSION['rol'] ?? '') !== 'administrador'
-) {
+$rol = strtolower(trim($_SESSION['rol'] ?? ''));
+
+if (!isset($_SESSION['id']) || !in_array($rol, ['administrador', 'admin'], true)) {
     header("Location: ../login.php");
     exit();
 }
