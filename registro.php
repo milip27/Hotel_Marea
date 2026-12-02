@@ -1,15 +1,8 @@
 <?php
 session_start();
 
-// Si ya inició sesión, no tiene caso mostrar el registro
-if (isset($_SESSION['usuario'])) {
-    header('Location: index.php');
-    exit;
-}
-
-$errores = $_SESSION['errores'] ?? [];
-$viejo = $_SESSION['viejo'] ?? [];
-unset($_SESSION['errores'], $_SESSION['viejo']);
+$error = $_SESSION['error_registro'] ?? '';
+unset($_SESSION['error_registro']);
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -96,14 +89,9 @@ unset($_SESSION['errores'], $_SESSION['viejo']);
                     </p>
                 </div>
 
-                <?php if ($errores): ?>
-                    <div class="mb-5 rounded-lg bg-red-50 p-4 text-sm text-red-700">
-                        <p class="mb-2 font-medium">Revisa los siguientes datos:</p>
-                        <ul class="list-inside list-disc space-y-1">
-                            <?php foreach ($errores as $error): ?>
-                                <li><?= htmlspecialchars($error) ?></li>
-                            <?php endforeach; ?>
-                        </ul>
+                <?php if ($error): ?>
+                    <div class="mb-5 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+                    <?= htmlspecialchars($error) ?>
                     </div>
                 <?php endif; ?>
 

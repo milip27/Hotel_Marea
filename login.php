@@ -98,16 +98,6 @@ unset($_SESSION['errores'], $_SESSION['viejo']);
                     </p>
                 </div>
 
-                <?php if ($errores): ?>
-                    <div class="mb-5 rounded-lg bg-red-50 p-4 text-sm text-red-700">
-                        <ul class="list-inside list-disc space-y-1">
-                            <?php foreach ($errores as $error): ?>
-                                <li><?= htmlspecialchars($error) ?></li>
-                            <?php endforeach; ?>
-                        </ul>
-                    </div>
-                <?php endif; ?>
-
                 <form action="validar_login.php" method="POST" class="space-y-6">
 
                     <!-- Correo -->
