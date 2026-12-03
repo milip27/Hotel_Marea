@@ -1,4 +1,52 @@
-<?php require_once __DIR__ . '/verificar_admin.php'; ?>
+<?php
+require_once __DIR__ . '/verificar_admin.php';
+require_once __DIR__ . '/../clases/Conexion.php';
+
+$conexion = (new Conexion())->conectar();
+
+// Total de reservaciones
+$reservaciones = (int) $conexion->query(
+    "SELECT COUNT(*) FROM reservas"
+)->fetchColumn();
+
+// Estadísticas de habitaciones
+$stmt = $conexion->query("CALL sp_estadisticas_habitaciones()");
+$estadisticas = $stmt->fetch(PDO::FETCH_ASSOC);
+$stmt->closeCursor();
+
+$totalHabitaciones = (int) ($estadisticas['total'] ?? 0);
+$disponibles = (int) ($estadisticas['disponibles'] ?? 0);
+$ocupadas = (int) ($estadisticas['ocupadas'] ?? 0);
+$mantenimiento = (int) ($estadisticas['mantenimiento'] ?? 0);
+
+// Total de clientes
+$clientes = (int) $conexion->query(
+    "SELECT COUNT(*) FROM users WHERE rol = 'cliente'"
+)->fetchColumn();
+
+// Porcentaje de ocupación
+$ocupacion = $totalHabitaciones > 0
+    ? round(($ocupadas / $totalHabitaciones) * 100, 1)
+    : 0;
+
+// Reservaciones recientes
+$sql = "SELECT
+            u.name AS cliente,
+            h.numero AS habitacion,
+            r.fecha_entrada,
+            r.fecha_salida,
+            r.estado
+        FROM reservas r
+        INNER JOIN users u ON r.user_id = u.id
+        INNER JOIN habitaciones h ON r.habitacion_id = h.id
+        ORDER BY r.created_at DESC
+        LIMIT 5";
+
+$reservacionesRecientes = $conexion->query($sql)->fetchAll(PDO::FETCH_ASSOC);
+
+// Ingresos: pendientes de conectar con los pagos registrados
+$ingresos = 0;
+?>
 
 <!DOCTYPE html>
 <html lang="es">
@@ -19,8 +67,8 @@
 
 <div class="min-h-screen md:flex">
 
+    <!-- MENÚ LATERAL (el mismo para todo el panel) -->
     <?php require __DIR__ . '/menu.php'; ?>
-
 
     <!-- CONTENIDO PRINCIPAL -->
     <main class="min-w-0 flex-1">
@@ -50,7 +98,6 @@
 
         </header>
 
-
         <div class="space-y-8 p-6 md:p-10">
 
             <!-- BIENVENIDA -->
@@ -64,7 +111,6 @@
                 </p>
             </section>
 
-
             <!-- TARJETAS DE ESTADÍSTICAS -->
             <section class="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
 
@@ -72,7 +118,7 @@
                     <p class="text-xs text-[#899398]">Reservaciones</p>
                     <h3 class="mt-3 text-3xl"
                         style="font-family: 'Playfair Display', serif;">
-                        128
+                        <?= $reservaciones ?>
                     </h3>
                     <p class="mt-3 text-xs text-[#6b917e]">
                         Total registrado
@@ -83,7 +129,7 @@
                     <p class="text-xs text-[#899398]">Habitaciones</p>
                     <h3 class="mt-3 text-3xl"
                         style="font-family: 'Playfair Display', serif;">
-                        32
+                        <?= $totalHabitaciones ?>
                     </h3>
                     <p class="mt-3 text-xs text-[#6b917e]">
                         Total de habitaciones
@@ -94,7 +140,7 @@
                     <p class="text-xs text-[#899398]">Clientes registrados</p>
                     <h3 class="mt-3 text-3xl"
                         style="font-family: 'Playfair Display', serif;">
-                        96
+                        <?= $clientes ?>
                     </h3>
                     <p class="mt-3 text-xs text-[#6b917e]">
                         Usuarios del hotel
@@ -105,15 +151,14 @@
                     <p class="text-xs text-[#899398]">Ingresos registrados</p>
                     <h3 class="mt-3 text-3xl"
                         style="font-family: 'Playfair Display', serif;">
-                        $84,500
+                        $<?= number_format($ingresos, 2) ?>
                     </h3>
                     <p class="mt-3 text-xs text-[#6b917e]">
-                        Cantidad de ejemplo
+                        Pendiente de conectar con pagos
                     </p>
                 </article>
 
             </section>
-
 
             <!-- OCUPACIÓN -->
             <section class="grid gap-6 xl:grid-cols-3">
@@ -132,42 +177,59 @@
                         </div>
 
                         <span class="text-xs text-[#899398]">
-                            32 habitaciones
+                            <?= $totalHabitaciones ?> habitaciones
                         </span>
                     </div>
 
                     <div class="mt-8 grid grid-cols-3 gap-3">
 
                         <div class="bg-[#edf3ee] p-4 text-center">
-                            <p class="text-2xl font-semibold text-[#668b72]">18</p>
-                            <p class="mt-2 text-xs text-[#66747a]">Disponibles</p>
+                            <p class="text-2xl font-semibold text-[#668b72]">
+                                <?= $disponibles ?>
+                            </p>
+                            <p class="mt-2 text-xs text-[#66747a]">
+                                Disponibles
+                            </p>
                         </div>
 
                         <div class="bg-[#f5eee2] p-4 text-center">
-                            <p class="text-2xl font-semibold text-[#b38b4b]">11</p>
-                            <p class="mt-2 text-xs text-[#66747a]">Ocupadas</p>
+                            <p class="text-2xl font-semibold text-[#b38b4b]">
+                                <?= $ocupadas ?>
+                            </p>
+                            <p class="mt-2 text-xs text-[#66747a]">
+                                Ocupadas
+                            </p>
                         </div>
 
                         <div class="bg-[#f3eaea] p-4 text-center">
-                            <p class="text-2xl font-semibold text-[#a76c6c]">3</p>
-                            <p class="mt-2 text-xs text-[#66747a]">Mantenimiento</p>
+                            <p class="text-2xl font-semibold text-[#a76c6c]">
+                                <?= $mantenimiento ?>
+                            </p>
+                            <p class="mt-2 text-xs text-[#66747a]">
+                                Mantenimiento
+                            </p>
                         </div>
 
                     </div>
 
                     <div class="mt-8">
                         <div class="mb-3 flex justify-between text-xs">
-                            <span class="text-[#66747a]">Ocupación actual</span>
-                            <span class="font-semibold">34.4%</span>
+                            <span class="text-[#66747a]">
+                                Ocupación actual
+                            </span>
+                            <span class="font-semibold">
+                                <?= $ocupacion ?>%
+                            </span>
                         </div>
 
                         <div class="h-2 overflow-hidden bg-[#eeeae2]">
-                            <div class="h-full w-[34.4%] bg-[#b38b4b]"></div>
+                            <div class="h-full bg-[#b38b4b]"
+                                 style="width: <?= $ocupacion ?>%">
+                            </div>
                         </div>
                     </div>
 
                 </article>
-
 
                 <!-- ACCESOS RÁPIDOS -->
                 <article class="border border-[#e8e2d7] bg-white p-7">
@@ -200,7 +262,7 @@
 
                         <a href="resenas.php"
                            class="block border border-[#e8e2d7] p-4 text-sm transition hover:border-[#b38b4b]">
-                           ★ &nbsp; Consultar reseñas
+                            ★ &nbsp; Consultar reseñas
                         </a>
 
                     </div>
@@ -208,7 +270,6 @@
                 </article>
 
             </section>
-
 
             <!-- RESERVACIONES RECIENTES -->
             <section class="border border-[#e8e2d7] bg-white">
@@ -220,7 +281,7 @@
                             Reservaciones recientes
                         </h3>
                         <p class="mt-1 text-xs text-[#899398]">
-                            Ejemplo de actividad registrada
+                            Últimas reservaciones registradas
                         </p>
                     </div>
 
@@ -245,43 +306,49 @@
 
                         <tbody class="divide-y divide-[#eeeae2]">
 
-                            <tr>
-                                <td class="px-6 py-5">María González</td>
-                                <td class="px-6 py-5">101</td>
-                                <td class="px-6 py-5">20/11/2026</td>
-                                <td class="px-6 py-5">23/11/2026</td>
-                                <td class="px-6 py-5">
-                                    <span class="bg-[#edf3ee] px-3 py-1 text-xs text-[#668b72]">
-                                        Confirmada
-                                    </span>
-                                </td>
-                            </tr>
+                            <?php if (count($reservacionesRecientes) > 0): ?>
 
-                            <tr>
-                                <td class="px-6 py-5">Carlos Ramírez</td>
-                                <td class="px-6 py-5">205</td>
-                                <td class="px-6 py-5">22/11/2026</td>
-                                <td class="px-6 py-5">25/11/2026</td>
-                                <td class="px-6 py-5">
-                                    <span class="bg-[#f5eee2] px-3 py-1 text-xs text-[#b38b4b]">
-                                        Pendiente
-                                    </span>
-                                </td>
-                            </tr>
+                                <?php foreach ($reservacionesRecientes as $reserva): ?>
 
-                            <tr>
-                                <td class="px-6 py-5">Ana López</td>
-                                <td class="px-6 py-5">302</td>
-                                <td class="px-6 py-5">24/11/2026</td>
-                                <td class="px-6 py-5">27/11/2026</td>
-                                <td class="px-6 py-5">
-                                    <span class="bg-[#edf3ee] px-3 py-1 text-xs text-[#668b72]">
-                                        Confirmada
-                                    </span>
-                                </td>
-                            </tr>
+                                    <tr>
+                                        <td class="px-6 py-5">
+                                            <?= htmlspecialchars($reserva['cliente']) ?>
+                                        </td>
+
+                                        <td class="px-6 py-5">
+                                            <?= htmlspecialchars($reserva['habitacion']) ?>
+                                        </td>
+
+                                        <td class="px-6 py-5">
+                                            <?= date('d/m/Y', strtotime($reserva['fecha_entrada'])) ?>
+                                        </td>
+
+                                        <td class="px-6 py-5">
+                                            <?= date('d/m/Y', strtotime($reserva['fecha_salida'])) ?>
+                                        </td>
+
+                                        <td class="px-6 py-5">
+                                            <span class="bg-[#f5eee2] px-3 py-1 text-xs text-[#b38b4b]">
+                                                <?= htmlspecialchars(ucfirst($reserva['estado'])) ?>
+                                            </span>
+                                        </td>
+                                    </tr>
+
+                                <?php endforeach; ?>
+
+                            <?php else: ?>
+
+                                <tr>
+                                    <td colspan="5"
+                                        class="px-6 py-8 text-center text-sm text-[#899398]">
+                                        Todavía no hay reservaciones registradas.
+                                    </td>
+                                </tr>
+
+                            <?php endif; ?>
 
                         </tbody>
+
                     </table>
                 </div>
 
