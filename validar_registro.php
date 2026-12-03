@@ -27,6 +27,7 @@ if ($nombre === '') {
 if (!filter_var($correo, FILTER_VALIDATE_EMAIL)) {
     $errores[] = 'El correo no tiene un formato válido.';
 }
+
 // el telefono es opcional, pero si lo escriben tiene que ser valido
 if ($telefono !== '') {
 
@@ -69,7 +70,7 @@ $conn = $db->conectar();
 
 // si no hay errores, revisamos que el correo no exista
 if (!$errores) {
-    $sql_Buscar = "SELECT id FROM users WHERE email = :correo LIMIT 1";
+    $sql_Buscar = "CALL buscar_usuario(:correo)";
     $stmt_Buscar = $conn->prepare($sql_Buscar);
     $stmt_Buscar->bindParam(':correo', $correo, PDO::PARAM_STR);
     $stmt_Buscar->execute();
@@ -97,8 +98,8 @@ $telefono = $telefono === '' ? null : $telefono;
 // todos los que se registran por aqui son clientes
 $rol = 'cliente';
 
-$sql_Insertar = "INSERT INTO users (name, email, telefono, password, rol, created_at, updated_at)
-                 VALUES (:nombre, :correo, :telefono, :password, :rol, NOW(), NOW())";
+// procedimiento almacenado para insertar el usuario
+$sql_Insertar = "CALL insertar_usuario(:nombre, :correo, :telefono, :password, :rol)";
 $stmt_Insertar = $conn->prepare($sql_Insertar);
 $stmt_Insertar->bindParam(':nombre', $nombre, PDO::PARAM_STR);
 $stmt_Insertar->bindParam(':correo', $correo, PDO::PARAM_STR);
@@ -107,8 +108,10 @@ $stmt_Insertar->bindParam(':password', $hash, PDO::PARAM_STR);
 $stmt_Insertar->bindParam(':rol', $rol, PDO::PARAM_STR);
 $stmt_Insertar->execute();
 
-// lastInsertId() devuelve el id del usuario que se acaba de guardar
-$idUsuario = $conn->lastInsertId();
+// el procedimiento devuelve el id del usuario nuevo en la columna nuevo_id
+$resultado = $stmt_Insertar->fetch(PDO::FETCH_ASSOC);
+$stmt_Insertar->closeCursor();
+$idUsuario = $resultado['nuevo_id'];
 
 // Guardamos los datos del usuario en la sesion
 session_regenerate_id(true);

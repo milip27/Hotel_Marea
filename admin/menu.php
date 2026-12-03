@@ -10,6 +10,8 @@ $opciones = [
     'pagos.php'        => ['$', 'Pagos'],
     'clientes.php'     => ['♙', 'Clientes'],
     'resenas.php'      => ['★', 'Reseñas'],
+    '../cerrar_sesion.php' => ['↩', 'Cerrar sesión'],
+
 ];
 ?>
     <!-- MENÚ LATERAL -->

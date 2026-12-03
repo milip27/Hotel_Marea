@@ -8,9 +8,7 @@ require './clases/Conexion.php';
 
 // Si no llegan los datos por POST, nos manda al login.php
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    // Redirige al login.php
     header("Location: login.php");
-    // Detiene la ejecucion del resto del codigo
     exit;
 }
 
@@ -24,8 +22,8 @@ $db = new Conexion();
 // llamamos al metodo conectar() del archivo Conexion.php
 $conn = $db->conectar();
 
-// consulta para buscar un usuario por su correo
-$sql_Login = "SELECT id, name, email, password, rol FROM users WHERE email = :correo LIMIT 1";
+// procedimiento almacenado para buscar un usuario por su correo
+$sql_Login = "CALL buscar_usuario(:correo)";
 // prepare() prepara la consulta para ejecutarla
 $stmt_Login = $conn->prepare($sql_Login);
 // bindParam vincula una variable con un parametro en la consulta
@@ -35,6 +33,7 @@ $stmt_Login->execute();
 // se obtiene la fila como un arreglo asociativo
 $user = $stmt_Login->fetch(PDO::FETCH_ASSOC);
 // closeCursor() libera el resultado actual
+// se utiliza con procedimientos almacenados porque pueden dejar resultados pendientes
 $stmt_Login->closeCursor();
 
 // comprueba si se encontro el usuario y si la contraseña coincide con el hash

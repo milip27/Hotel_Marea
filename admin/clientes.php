@@ -1,4 +1,62 @@
-<?php require_once __DIR__ . '/verificar_admin.php'; ?>
+<?php
+require_once __DIR__ . '/verificar_admin.php';
+require_once __DIR__ . '/../clases/Conexion.php';
+
+// creacion de una instancia de la clase de conexion
+$db = new Conexion();
+$conn = $db->conectar();
+
+// ---------- procedimiento: resumen_clientes ----------
+// devuelve el total de clientes y cuantos son nuevos (ultimos 30 dias)
+$stmt_Resumen = $conn->prepare("CALL resumen_clientes()");
+$stmt_Resumen->execute();
+$resumen = $stmt_Resumen->fetch(PDO::FETCH_ASSOC);
+$stmt_Resumen->closeCursor();
+
+// ---------- procedimiento: listar_clientes ----------
+// devuelve todos los clientes con su total de reservas
+$stmt_Listar = $conn->prepare("CALL listar_clientes()");
+$stmt_Listar->execute();
+$clientes = $stmt_Listar->fetchAll(PDO::FETCH_ASSOC);
+$stmt_Listar->closeCursor();
+
+// clientes que tienen al menos una reserva
+$conReservas = 0;
+foreach ($clientes as $c) {
+    if ((int)$c['total_reservas'] > 0) {
+        $conReservas++;
+    }
+}
+
+// ---------- detalle de un cliente (boton "Ver") ----------
+$detalle = null;
+$reservasCliente = [];
+$idVer = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
+
+if ($idVer) {
+    // procedimiento: consultar_cliente
+    $stmt_Consultar = $conn->prepare("CALL consultar_cliente(:id)");
+    $stmt_Consultar->bindParam(':id', $idVer, PDO::PARAM_INT);
+    $stmt_Consultar->execute();
+    $detalle = $stmt_Consultar->fetch(PDO::FETCH_ASSOC);
+    $stmt_Consultar->closeCursor();
+
+    if ($detalle) {
+        // procedimiento: reservas_de_cliente
+        $stmt_Reservas = $conn->prepare("CALL reservas_de_cliente(:id)");
+        $stmt_Reservas->bindParam(':id', $idVer, PDO::PARAM_INT);
+        $stmt_Reservas->execute();
+        $reservasCliente = $stmt_Reservas->fetchAll(PDO::FETCH_ASSOC);
+        $stmt_Reservas->closeCursor();
+    }
+}
+
+// funcion corta para escapar texto y evitar codigo malicioso en la pagina
+function e($texto)
+{
+    return htmlspecialchars((string)$texto, ENT_QUOTES, 'UTF-8');
+}
+?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -57,23 +115,77 @@
 
                 <div class="bg-white rounded-xl p-6 border border-[#e8e3d9]">
                     <p class="text-sm text-gray-500">Total de clientes</p>
-                    <h3 class="text-3xl text-[#173044] mt-3">96</h3>
+                    <h3 class="text-3xl text-[#173044] mt-3"><?= (int)$resumen['total'] ?></h3>
                     <p class="text-xs text-gray-400 mt-2">Usuarios registrados</p>
                 </div>
 
                 <div class="bg-white rounded-xl p-6 border border-[#e8e3d9]">
-                    <p class="text-sm text-gray-500">Clientes activos</p>
-                    <h3 class="text-3xl text-green-700 mt-3">82</h3>
-                    <p class="text-xs text-gray-400 mt-2">Cuentas disponibles</p>
+                    <p class="text-sm text-gray-500">Clientes con reservas</p>
+                    <h3 class="text-3xl text-green-700 mt-3"><?= $conReservas ?></h3>
+                    <p class="text-xs text-gray-400 mt-2">Han reservado al menos una vez</p>
                 </div>
 
                 <div class="bg-white rounded-xl p-6 border border-[#e8e3d9]">
                     <p class="text-sm text-gray-500">Nuevos clientes</p>
-                    <h3 class="text-3xl text-[#b38b4b] mt-3">14</h3>
-                    <p class="text-xs text-gray-400 mt-2">Registros recientes</p>
+                    <h3 class="text-3xl text-[#b38b4b] mt-3"><?= (int)$resumen['nuevos'] ?></h3>
+                    <p class="text-xs text-gray-400 mt-2">Registrados en los últimos 30 días</p>
                 </div>
 
             </div>
+
+            <?php if ($idVer): ?>
+            <!-- DETALLE DEL CLIENTE -->
+            <section class="bg-white rounded-xl border border-[#e8e3d9] overflow-hidden mb-8">
+
+                <div class="p-6 border-b border-[#eee9df] flex justify-between items-center">
+                    <h2 class="text-xl text-[#173044]">Detalle del cliente</h2>
+                    <a href="clientes.php" class="text-sm text-[#b38b4b] font-semibold">Cerrar</a>
+                </div>
+
+                <?php if ($detalle): ?>
+                <div class="p-6 grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                    <p><span class="text-gray-400">Nombre:</span> <span class="font-semibold"><?= e($detalle['name']) ?></span></p>
+                    <p><span class="text-gray-400">Correo:</span> <?= e($detalle['email']) ?></p>
+                    <p><span class="text-gray-400">Teléfono:</span> <?= e($detalle['telefono'] ?: 'Sin teléfono') ?></p>
+                    <p><span class="text-gray-400">Registrado:</span> <?= e(date('d/m/Y', strtotime($detalle['created_at']))) ?></p>
+                    <p><span class="text-gray-400">Total de reservas:</span> <?= (int)$detalle['total_reservas'] ?></p>
+                </div>
+
+                <div class="overflow-x-auto border-t border-[#eee9df]">
+                    <table class="w-full text-sm text-left">
+                        <thead class="bg-[#f8f6f1] text-gray-500 uppercase text-xs tracking-wider">
+                            <tr>
+                                <th class="px-6 py-4">Habitación</th>
+                                <th class="px-6 py-4">Tipo</th>
+                                <th class="px-6 py-4">Entrada</th>
+                                <th class="px-6 py-4">Salida</th>
+                                <th class="px-6 py-4">Total</th>
+                                <th class="px-6 py-4">Estado</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-[#eee9df]">
+                            <?php foreach ($reservasCliente as $r): ?>
+                            <tr>
+                                <td class="px-6 py-4"><?= e($r['habitacion']) ?></td>
+                                <td class="px-6 py-4"><?= e($r['tipo']) ?></td>
+                                <td class="px-6 py-4"><?= e($r['fecha_entrada']) ?></td>
+                                <td class="px-6 py-4"><?= e($r['fecha_salida']) ?></td>
+                                <td class="px-6 py-4">$<?= e(number_format((float)$r['total'], 2)) ?></td>
+                                <td class="px-6 py-4"><?= e($r['estado']) ?></td>
+                            </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                    <?php if (!$reservasCliente): ?>
+                        <p class="p-8 text-center text-sm text-gray-400">Este cliente aún no tiene reservas.</p>
+                    <?php endif; ?>
+                </div>
+                <?php else: ?>
+                    <p class="p-8 text-center text-sm text-gray-400">No se encontró el cliente.</p>
+                <?php endif; ?>
+
+            </section>
+            <?php endif; ?>
 
             <!-- TABLA -->
             <section class="bg-white rounded-xl border border-[#e8e3d9] overflow-hidden">
@@ -100,8 +212,8 @@
                         class="border border-[#e8e3d9] rounded-lg px-4 py-2.5 text-sm text-gray-600 focus:outline-none"
                     >
                         <option value="todos">Todos los clientes</option>
-                        <option value="activo">Activos</option>
-                        <option value="inactivo">Inactivos</option>
+                        <option value="con">Con reservas</option>
+                        <option value="sin">Sin reservas</option>
                     </select>
 
                 </div>
@@ -115,76 +227,43 @@
                                 <th class="px-6 py-4">Correo electrónico</th>
                                 <th class="px-6 py-4">Teléfono</th>
                                 <th class="px-6 py-4">Reservas</th>
-                                <th class="px-6 py-4">Estado</th>
+                                <th class="px-6 py-4">Registro</th>
                                 <th class="px-6 py-4">Acciones</th>
                             </tr>
                         </thead>
 
                         <tbody id="tablaClientes" class="divide-y divide-[#eee9df]">
 
-                            <tr class="fila-cliente hover:bg-[#faf9f6]" data-estado="activo">
-                                <td class="px-6 py-5 font-semibold">María López</td>
-                                <td class="px-6 py-5">maria@email.com</td>
-                                <td class="px-6 py-5 whitespace-nowrap">669 123 4567</td>
-                                <td class="px-6 py-5">5</td>
+                            <?php foreach ($clientes as $c): ?>
+                            <?php $tiene = (int)$c['total_reservas'] > 0; ?>
+                            <tr class="fila-cliente hover:bg-[#faf9f6]" data-estado="<?= $tiene ? 'con' : 'sin' ?>">
+                                <td class="px-6 py-5 font-semibold"><?= e($c['name']) ?></td>
+                                <td class="px-6 py-5"><?= e($c['email']) ?></td>
+                                <td class="px-6 py-5 whitespace-nowrap"><?= e($c['telefono'] ?: '—') ?></td>
                                 <td class="px-6 py-5">
-                                    <span class="bg-green-100 text-green-700 px-3 py-1 rounded-full text-xs">Activo</span>
+                                    <?php if ($tiene): ?>
+                                        <span class="bg-green-100 text-green-700 px-3 py-1 rounded-full text-xs"><?= (int)$c['total_reservas'] ?></span>
+                                    <?php else: ?>
+                                        <span class="bg-gray-100 text-gray-500 px-3 py-1 rounded-full text-xs">0</span>
+                                    <?php endif; ?>
                                 </td>
+                                <td class="px-6 py-5 whitespace-nowrap"><?= e(date('d/m/Y', strtotime($c['created_at']))) ?></td>
                                 <td class="px-6 py-5">
-                                    <button type="button" class="text-[#b38b4b] font-semibold">Ver</button>
-                                </td>
-                            </tr>
-
-                            <tr class="fila-cliente hover:bg-[#faf9f6]" data-estado="activo">
-                                <td class="px-6 py-5 font-semibold">Carlos Ramírez</td>
-                                <td class="px-6 py-5">carlos@email.com</td>
-                                <td class="px-6 py-5 whitespace-nowrap">669 234 5678</td>
-                                <td class="px-6 py-5">3</td>
-                                <td class="px-6 py-5">
-                                    <span class="bg-green-100 text-green-700 px-3 py-1 rounded-full text-xs">Activo</span>
-                                </td>
-                                <td class="px-6 py-5">
-                                    <button type="button" class="text-[#b38b4b] font-semibold">Ver</button>
+                                    <a href="clientes.php?id=<?= (int)$c['id'] ?>" class="text-[#b38b4b] font-semibold">Ver</a>
                                 </td>
                             </tr>
-
-                            <tr class="fila-cliente hover:bg-[#faf9f6]" data-estado="inactivo">
-                                <td class="px-6 py-5 font-semibold">Ana Martínez</td>
-                                <td class="px-6 py-5">ana@email.com</td>
-                                <td class="px-6 py-5 whitespace-nowrap">669 345 6789</td>
-                                <td class="px-6 py-5">2</td>
-                                <td class="px-6 py-5">
-                                    <span class="bg-red-100 text-red-700 px-3 py-1 rounded-full text-xs">Inactivo</span>
-                                </td>
-                                <td class="px-6 py-5">
-                                    <button type="button" class="text-[#b38b4b] font-semibold">Ver</button>
-                                </td>
-                            </tr>
-
-                            <tr class="fila-cliente hover:bg-[#faf9f6]" data-estado="activo">
-                                <td class="px-6 py-5 font-semibold">José Hernández</td>
-                                <td class="px-6 py-5">jose@email.com</td>
-                                <td class="px-6 py-5 whitespace-nowrap">669 456 7890</td>
-                                <td class="px-6 py-5">4</td>
-                                <td class="px-6 py-5">
-                                    <span class="bg-green-100 text-green-700 px-3 py-1 rounded-full text-xs">Activo</span>
-                                </td>
-                                <td class="px-6 py-5">
-                                    <button type="button" class="text-[#b38b4b] font-semibold">Ver</button>
-                                </td>
-                            </tr>
+                            <?php endforeach; ?>
 
                         </tbody>
                     </table>
 
-                    <p id="sinResultados" class="hidden p-8 text-center text-sm text-gray-400">
+                    <p id="sinResultados" class="<?= $clientes ? 'hidden ' : '' ?>p-8 text-center text-sm text-gray-400">
                         No se encontraron clientes.
                     </p>
                 </div>
 
                 <div class="p-5 border-t border-[#eee9df] flex justify-between items-center text-xs text-gray-400">
-                    <span id="contadorClientes">Mostrando 4 clientes de ejemplo</span>
-                    <span>Vista de demostración</span>
+                    <span id="contadorClientes">Mostrando <?= count($clientes) ?> de <?= count($clientes) ?> clientes</span>
                 </div>
 
             </section>
@@ -225,7 +304,7 @@
         });
 
         sinResultados.classList.toggle('hidden', visibles !== 0);
-        contador.textContent = `Mostrando ${visibles} de ${filas.length} clientes de ejemplo`;
+        contador.textContent = `Mostrando ${visibles} de ${filas.length} clientes`;
     }
 
     buscador.addEventListener('input', filtrarClientes);
