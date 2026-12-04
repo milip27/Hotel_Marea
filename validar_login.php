@@ -1,62 +1,71 @@
-
 <?php
+// Inicia sesion y/o recupera una sesion existente
+// Tambien permite guardar datos de un usuario
 session_start();
 
-require_once __DIR__ . '/clases/Conexion.php';
+// Incluir el archivo de Conexion.php
+require './clases/Conexion.php';
 
+// Si no llegan los datos por POST, nos manda al login.php
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    header('Location: login.php');
-    exit();
+    header("Location: login.php");
+    exit;
 }
 
+// ?? Significa "Si el valor no existe o es null, usa el valor de la derecha"
 $correo = trim($_POST['email'] ?? '');
 $password = $_POST['password'] ?? '';
 
-if (!filter_var($correo, FILTER_VALIDATE_EMAIL) || $password === '') {
-    $_SESSION['error_login'] = 'Ingresa un correo y una contraseña válidos.';
-    header('Location: login.php');
-    exit();
-}
+// creacion de una instancia de la clase de conexion
+$db = new Conexion();
 
-try {
-    $conexion = (new Conexion())->conectar();
+// llamamos al metodo conectar() del archivo Conexion.php
+$conn = $db->conectar();
 
-    $consulta = $conexion->prepare(
-        "SELECT id, name, email, password, rol
-         FROM users
-         WHERE email = :email
-         LIMIT 1"
-    );
+// procedimiento almacenado para buscar un usuario por su correo
+$sql_Login = "CALL buscar_usuario(:correo)";
+// prepare() prepara la consulta para ejecutarla
+$stmt_Login = $conn->prepare($sql_Login);
+// bindParam vincula una variable con un parametro en la consulta
+$stmt_Login->bindParam(':correo', $correo, PDO::PARAM_STR);
+// execute() ejecuta la consulta preparada
+$stmt_Login->execute();
+// se obtiene la fila como un arreglo asociativo
+$user = $stmt_Login->fetch(PDO::FETCH_ASSOC);
+// closeCursor() libera el resultado actual
+// se utiliza con procedimientos almacenados porque pueden dejar resultados pendientes
+$stmt_Login->closeCursor();
 
-    $consulta->execute(['email' => $correo]);
+// comprueba si se encontro el usuario y si la contraseña coincide con el hash
+if ($user && password_verify($password, $user['password'])) {
 
-    $usuario = $consulta->fetch();
-
-    if (!$usuario || !password_verify($password, $usuario['password'])) {
-        $_SESSION['error_login'] = 'El correo o la contraseña son incorrectos.';
-        header('Location: login.php');
-        exit();
-    }
-
+    // genera un nuevo id de sesion para evitar robo de sesion
     session_regenerate_id(true);
 
-    $_SESSION['id'] = $usuario['id'];
-    $_SESSION['nombre'] = $usuario['name'];
-    $_SESSION['correo'] = $usuario['email'];
-    $_SESSION['rol'] = $usuario['rol'];
+    // Guardamos los datos del usuario en la sesion
+    $_SESSION['id'] = $user['id'];
+    $_SESSION['correo'] = $user['email'];
+    $_SESSION['nombre'] = $user['name'];
+    $_SESSION['rol'] = $user['rol'];
 
-    if ($usuario['rol'] === 'administrador') {
-        header('Location: admin/dashboard.php');
+    // Redirigir según el rol del usuario
+    if ($_SESSION['rol'] === 'administrador') {
+        // el administrador va al panel
+        header("Location: admin/dashboard.php");
     } else {
-        header('Location: index.php');
+        // el cliente regresa a donde iba (por ejemplo, a reservar) o al inicio
+        $destino = $_SESSION['volver_a'] ?? 'index.php';
+        unset($_SESSION['volver_a']);
+        header("Location: " . $destino);
     }
+    exit;
 
-    exit();
+} else {
+    // Si no coincide, guardamos el mensaje para mostrarlo en login.php
+    $_SESSION['errores'] = ['Las credenciales no coinciden con nuestros registros.'];
+    $_SESSION['viejo'] = ['email' => $correo];
 
-} catch (Throwable $e) {
-    error_log('Error al iniciar sesión: ' . $e->getMessage());
-
-    $_SESSION['error_login'] = 'Ocurrió un error al iniciar sesión. Inténtalo nuevamente.';
-    header('Location: login.php');
-    exit();
+    header("Location: login.php");
+    exit;
 }
+?>

@@ -107,6 +107,7 @@ unset($_SESSION['error_registro']);
                             type="text"
                             id="name"
                             name="name"
+                            value="<?= htmlspecialchars($viejo['name'] ?? '') ?>"
                             placeholder="Tu nombre completo"
                             autocomplete="name"
                             required
@@ -124,6 +125,7 @@ unset($_SESSION['error_registro']);
                             type="email"
                             id="email"
                             name="email"
+                            value="<?= htmlspecialchars($viejo['email'] ?? '') ?>"
                             placeholder="tu@correo.com"
                             autocomplete="email"
                             required
@@ -141,6 +143,7 @@ unset($_SESSION['error_registro']);
                             type="tel"
                             id="telefono"
                             name="telefono"
+                            value="<?= htmlspecialchars($viejo['telefono'] ?? '') ?>"
                             placeholder="Tu número de teléfono"
                             autocomplete="tel"
                             class="w-full rounded-lg border border-[#d9d9d2] bg-white px-4 py-3.5 text-sm outline-none transition placeholder:text-[#a5aaa7] focus:border-[#244b63] focus:ring-2 focus:ring-[#244b63]/10"

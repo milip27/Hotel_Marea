@@ -1,4 +1,16 @@
+<?php
+session_start();
 
+// Si ya inició sesión, no tiene caso mostrar el login
+if (isset($_SESSION['id'])) {
+    header('Location: index.php');
+    exit;
+}
+
+$errores = $_SESSION['errores'] ?? [];
+$viejo = $_SESSION['viejo'] ?? [];
+unset($_SESSION['errores'], $_SESSION['viejo']);
+?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -98,6 +110,7 @@
                             type="email"
                             id="email"
                             name="email"
+                            value="<?= htmlspecialchars($viejo['email'] ?? '') ?>"
                             placeholder="tu@correo.com"
                             autocomplete="email"
                             required
@@ -199,4 +212,3 @@
 
 </body>
 </html>
-
