@@ -1,4 +1,51 @@
+<?php
+session_start();
+require_once __DIR__ . '/clases/conexion.php';
 
+$entrada = trim($_GET['entrada'] ?? '');
+$salida  = trim($_GET['salida'] ?? '');
+$adultos = max(1, min(10, (int)($_GET['adultos'] ?? 2)));
+$ninos   = max(0, min(10, (int)($_GET['ninos'] ?? 0)));
+
+$habitaciones = [];
+$errorBusqueda = '';
+$busquedaActiva = ($entrada !== '' || $salida !== '');
+
+if ($busquedaActiva) {
+    $hoy = date('Y-m-d');
+    $fechaEntradaObj = DateTime::createFromFormat('Y-m-d', $entrada);
+    $fechaSalidaObj  = DateTime::createFromFormat('Y-m-d', $salida);
+
+    if (!$fechaEntradaObj || !$fechaSalidaObj) {
+        $errorBusqueda = 'Selecciona fechas válidas de entrada y salida.';
+    } elseif ($entrada < $hoy) {
+        $errorBusqueda = 'La fecha de entrada no puede ser anterior a hoy.';
+    } elseif ($salida <= $entrada) {
+        $errorBusqueda = 'La fecha de salida debe ser posterior a la fecha de entrada.';
+    } else {
+        try {
+            $db = (new Conexion())->conectar();
+            $stmt = $db->prepare('CALL sp_consultar_disponibilidad(:entrada, :salida, :huespedes)');
+            $stmt->execute([
+                ':entrada'   => $entrada,
+                ':salida'    => $salida,
+                ':huespedes' => $adultos + $ninos,
+            ]);
+            $habitaciones = $stmt->fetchAll();
+            $stmt->closeCursor();
+        } catch (Throwable $e) {
+            error_log($e->getMessage());
+            $errorBusqueda = 'No se pudo consultar la disponibilidad en este momento.';
+        }
+    }
+}
+
+$imagenesTipo = [
+    'https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=900&q=80',
+    'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=900&q=80',
+    'https://images.unsplash.com/photo-1566665797739-1674de7a421a?auto=format&fit=crop&w=900&q=80',
+];
+?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -33,14 +80,6 @@
 
 <body class="min-h-screen text-[#173044]">
 
-    <?php
-        $entrada = $_GET['entrada'] ?? '';
-        $salida = $_GET['salida'] ?? '';
-        $adultos = max(1, min(10, (int)($_GET['adultos'] ?? 2)));
-        $ninos = max(0, min(10, (int)($_GET['ninos'] ?? 0)));
-    ?>
-
-    <!-- Navegación -->
     <header class="border-b border-[#e8e0d2] bg-[#f8f6f1]">
         <nav class="mx-auto flex max-w-7xl items-center justify-between px-6 py-6 lg:px-10">
 
@@ -63,7 +102,6 @@
         </nav>
     </header>
 
-    <!-- Portada -->
     <section class="relative flex min-h-[340px] items-center justify-center bg-cover bg-center px-6 text-center"
         style="background-image: linear-gradient(rgba(14,35,48,.48), rgba(14,35,48,.58)), url('https://images.unsplash.com/photo-1571896349842-33c89424de2d?auto=format&fit=crop&w=2000&q=85');">
 
@@ -82,7 +120,6 @@
         </div>
     </section>
 
-    <!-- Formulario -->
     <main class="mx-auto max-w-6xl px-6 pb-24">
 
         <section class="relative z-10 -mt-10 border border-[#e8e0d2] bg-white p-7 shadow-xl md:p-10">
@@ -129,7 +166,6 @@
 
                     <div class="space-y-4">
 
-                        <!-- Adultos -->
                         <div>
                             <label class="mb-2 block text-sm font-medium text-[#173044]">
                                 Adultos
@@ -152,7 +188,6 @@
                             </div>
                         </div>
 
-                        <!-- Niños -->
                         <div>
                             <label class="mb-2 block text-sm font-medium text-[#173044]">
                                 Niños
@@ -191,12 +226,11 @@
             </form>
 
             <p id="formMessage"
-                class="mt-5 hidden border-l-2 border-[#b38b4b] bg-[#f8f6f1] p-4 text-sm leading-6 text-[#173044]"
-                role="status"></p>
+                class="<?= $errorBusqueda !== '' ? '' : 'hidden' ?> mt-5 border-l-2 border-[#b38b4b] bg-[#f8f6f1] p-4 text-sm leading-6 text-[#173044]"
+                role="status"><?= htmlspecialchars($errorBusqueda, ENT_QUOTES, 'UTF-8') ?></p>
 
         </section>
 
-        <!-- Resultados de ejemplo -->
         <section id="results" class="mt-16">
 
             <div class="mb-8 text-center">
@@ -204,184 +238,189 @@
                     Descubre MAREA
                 </p>
 
-                <h2 class="text-3xl md:text-4xl">Habitaciones para ti</h2>
+                <h2 class="text-3xl md:text-4xl">
+                    <?= $busquedaActiva && $errorBusqueda === '' ? 'Habitaciones disponibles' : 'Habitaciones para ti' ?>
+                </h2>
 
                 <p class="mx-auto mt-4 max-w-xl text-sm leading-7 text-stone-500">
-                    Conoce algunos de nuestros espacios pensados para descansar y disfrutar.
+                    <?= $busquedaActiva && $errorBusqueda === ''
+                        ? 'Habitaciones libres para las fechas y huéspedes seleccionados.'
+                        : 'Selecciona tus fechas para consultar disponibilidad real en la base de datos.' ?>
                 </p>
             </div>
 
-            <div class="grid gap-7 md:grid-cols-2 lg:grid-cols-3">
+            <?php if ($busquedaActiva && $errorBusqueda === '' && count($habitaciones) === 0): ?>
+                <div class="border border-[#e8e0d2] bg-white p-10 text-center">
+                    <p class="text-lg font-medium text-[#173044]">No hay habitaciones disponibles para esas fechas o capacidad.</p>
+                    <p class="mt-2 text-sm text-stone-500">Prueba con otro rango de fechas o ajusta la cantidad de huéspedes.</p>
+                </div>
+            <?php elseif ($busquedaActiva && $errorBusqueda === ''): ?>
+                <div class="grid gap-7 md:grid-cols-2 lg:grid-cols-3">
+                    <?php foreach ($habitaciones as $index => $hab): ?>
+                        <?php
+                            $imgUrl = $imagenesTipo[$index % count($imagenesTipo)];
+                            $urlReserva = 'confirmacion.php?' . http_build_query([
+                                'habitacion_id' => (int)$hab['id'],
+                                'entrada'       => $entrada,
+                                'salida'        => $salida,
+                                'adultos'       => $adultos,
+                                'ninos'         => $ninos,
+                            ]);
+                        ?>
+                        <article class="group overflow-hidden border border-[#e8e0d2] bg-white transition duration-300 hover:-translate-y-1 hover:shadow-xl">
+                            <div class="relative overflow-hidden">
+                                <img
+                                    src="<?= htmlspecialchars($imgUrl, ENT_QUOTES, 'UTF-8') ?>"
+                                    alt="<?= htmlspecialchars($hab['tipo_nombre'], ENT_QUOTES, 'UTF-8') ?>"
+                                    class="h-60 w-full object-cover transition duration-500 group-hover:scale-105">
 
-                <!-- Habitación Estándar -->
-                <article class="group overflow-hidden border border-[#e8e0d2] bg-white transition duration-300 hover:-translate-y-1 hover:shadow-xl">
-
-                    <div class="relative overflow-hidden">
-                        <img
-                            src="https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=900&q=80"
-                            alt="Habitación Estándar"
-                            class="h-60 w-full object-cover transition duration-500 group-hover:scale-105">
-
-                        <span class="absolute left-4 top-4 bg-white px-3 py-2 text-[10px] uppercase tracking-widest text-[#173044]">
-                            Ideal para parejas
-                        </span>
-                    </div>
-
-                    <div class="p-6">
-                        <h3 class="text-2xl">Habitación Estándar</h3>
-
-                        <div class="mt-2 flex items-center gap-2">
-                            <div class="flex text-[#b38b4b]">★★★★☆ 4.5</div>
-                        </div>
-
-                        <p class="mt-3 text-sm leading-6 text-stone-500">
-                            Un espacio acogedor para descansar y disfrutar de una estancia tranquila.
-                        </p>
-
-                        <div class="mt-5 border-y border-[#eee8de] py-4">
-                            <p class="mb-3 text-xs font-semibold uppercase tracking-widest text-[#a68d63]">
-                                Características
-                            </p>
-
-                            <ul class="space-y-2 text-sm text-stone-600">
-                                <li>• Capacidad: 2 personas</li>
-                                <li>• 1 cama matrimonial</li>
-                                <li>• Baño privado</li>
-                                <li>• Wi-Fi y aire acondicionado</li>
-                            </ul>
-                        </div>
-
-                        <div class="mt-5 flex items-end justify-between">
-                            <div>
-                                <p class="text-xs text-stone-500">Desde</p>
-                                <p class="text-2xl font-semibold">$1,800</p>
-                                <p class="text-xs text-stone-500">MXN / noche</p>
+                                <span class="absolute left-4 top-4 bg-white px-3 py-2 text-[10px] uppercase tracking-widest text-[#173044]">
+                                    Hab. <?= htmlspecialchars($hab['numero'], ENT_QUOTES, 'UTF-8') ?>
+                                </span>
                             </div>
-                        </div>
 
-                        <a href="login.php"
-                            class="mt-6 block bg-[#173044] px-5 py-4 text-center text-xs uppercase tracking-widest text-white transition hover:bg-[#b38b4b]">
-                            Reservar habitación
-                        </a>
-                    </div>
-                </article>
+                            <div class="p-6">
+                                <h3 class="text-2xl"><?= htmlspecialchars($hab['tipo_nombre'], ENT_QUOTES, 'UTF-8') ?></h3>
 
-                <!-- Habitación Deluxe -->
-                <article class="group overflow-hidden border border-[#e8e0d2] bg-white transition duration-300 hover:-translate-y-1 hover:shadow-xl">
+                                <p class="mt-3 text-sm leading-6 text-stone-500">
+                                    <?= htmlspecialchars($hab['descripcion'] ?: ($hab['tipo_descripcion'] ?? ''), ENT_QUOTES, 'UTF-8') ?>
+                                </p>
 
-                    <div class="relative overflow-hidden">
-                        <img
-                            src="https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=900&q=80"
-                            alt="Habitación Deluxe"
-                            class="h-60 w-full object-cover transition duration-500 group-hover:scale-105">
+                                <div class="mt-5 border-y border-[#eee8de] py-4">
+                                    <p class="mb-3 text-xs font-semibold uppercase tracking-widest text-[#a68d63]">
+                                        Características
+                                    </p>
 
-                        <span class="absolute left-4 top-4 bg-white px-3 py-2 text-[10px] uppercase tracking-widest text-[#173044]">
-                            Más espacio
-                        </span>
-                    </div>
+                                    <ul class="space-y-2 text-sm text-stone-600">
+                                        <li>• Capacidad: <?= (int)$hab['capacidad'] ?> personas</li>
+                                        <li>• Número de habitación: <?= htmlspecialchars($hab['numero'], ENT_QUOTES, 'UTF-8') ?></li>
+                                        <li>• Estado actual: <?= htmlspecialchars($hab['estado'], ENT_QUOTES, 'UTF-8') ?></li>
+                                    </ul>
+                                </div>
 
-                    <div class="p-6">
-                        <h3 class="text-2xl">Habitación Deluxe</h3>
+                                <div class="mt-5 flex items-end justify-between">
+                                    <div>
+                                        <p class="text-xs text-stone-500">Tarifa</p>
+                                        <p class="text-2xl font-semibold">$<?= number_format((float)$hab['precio'], 2) ?></p>
+                                        <p class="text-xs text-stone-500">MXN / noche</p>
+                                    </div>
+                                </div>
 
-                        <div class="mt-2 flex items-center gap-2">
-                            <div class="flex text-[#b38b4b]">★★★★★ 4.8</div>
-                        </div>
-
-                        <p class="mt-3 text-sm leading-6 text-stone-500">
-                            Una habitación amplia y luminosa, diseñada para ofrecer mayor comodidad.
-                        </p>
-
-                        <div class="mt-5 border-y border-[#eee8de] py-4">
-                            <p class="mb-3 text-xs font-semibold uppercase tracking-widest text-[#a68d63]">
-                                Características
-                            </p>
-
-                            <ul class="space-y-2 text-sm text-stone-600">
-                                <li>• Capacidad: 3 personas</li>
-                                <li>• 1 cama King Size</li>
-                                <li>• Baño privado</li>
-                                <li>• Wi-Fi, TV y aire acondicionado</li>
-                            </ul>
-                        </div>
-
-                        <div class="mt-5 flex items-end justify-between">
-                            <div>
-                                <p class="text-xs text-stone-500">Desde</p>
-                                <p class="text-2xl font-semibold">$2,600</p>
-                                <p class="text-xs text-stone-500">MXN / noche</p>
+                                <a href="<?= htmlspecialchars($urlReserva, ENT_QUOTES, 'UTF-8') ?>"
+                                    class="mt-6 block bg-[#173044] px-5 py-4 text-center text-xs uppercase tracking-widest text-white transition hover:bg-[#b38b4b]">
+                                    Reservar habitación
+                                </a>
                             </div>
+                        </article>
+                    <?php endforeach; ?>
+                </div>
+            <?php else: ?>
+                <div class="grid gap-7 md:grid-cols-2 lg:grid-cols-3">
+                    <article class="group overflow-hidden border border-[#e8e0d2] bg-white transition duration-300 hover:-translate-y-1 hover:shadow-xl">
+                        <div class="relative overflow-hidden">
+                            <img src="https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=900&q=80"
+                                alt="Habitación Estándar" class="h-60 w-full object-cover transition duration-500 group-hover:scale-105">
+                            <span class="absolute left-4 top-4 bg-white px-3 py-2 text-[10px] uppercase tracking-widest text-[#173044]">Ideal para parejas</span>
                         </div>
-
-                        <a href="login.php"
-                            class="mt-6 block bg-[#173044] px-5 py-4 text-center text-xs uppercase tracking-widest text-white transition hover:bg-[#b38b4b]">
-                            Reservar habitación
-                        </a>
-                    </div>
-                </article>
-
-                <!-- Suite MAREA -->
-                <article class="group overflow-hidden border border-[#e8e0d2] bg-white transition duration-300 hover:-translate-y-1 hover:shadow-xl">
-
-                    <div class="relative overflow-hidden">
-                        <img
-                            src="https://images.unsplash.com/photo-1566665797739-1674de7a421a?auto=format&fit=crop&w=900&q=80"
-                            alt="Suite MAREA"
-                            class="h-60 w-full object-cover transition duration-500 group-hover:scale-105">
-
-                        <span class="absolute left-4 top-4 bg-white px-3 py-2 text-[10px] uppercase tracking-widest text-[#173044]">
-                            Experiencia especial
-                        </span>
-                    </div>
-
-                    <div class="p-6">
-                        <h3 class="text-2xl">Suite MAREA</h3>
-
-                        <div class="mt-2 flex items-center gap-2">
-                            <div class="flex text-[#b38b4b]">★★★★★ 5.0</div>
-                        </div>
-
-                        <p class="mt-3 text-sm leading-6 text-stone-500">
-                            Un espacio sofisticado para quienes buscan una experiencia de descanso especial.
-                        </p>
-
-                        <div class="mt-5 border-y border-[#eee8de] py-4">
-                            <p class="mb-3 text-xs font-semibold uppercase tracking-widest text-[#a68d63]">
-                                Características
-                            </p>
-
-                            <ul class="space-y-2 text-sm text-stone-600">
-                                <li>• Capacidad: 4 personas</li>
-                                <li>• 2 camas matrimoniales</li>
-                                <li>• Baño privado</li>
-                                <li>• Wi-Fi, TV y aire acondicionado</li>
-                            </ul>
-                        </div>
-
-                        <div class="mt-5 flex items-end justify-between">
-                            <div>
-                                <p class="text-xs text-stone-500">Desde</p>
-                                <p class="text-2xl font-semibold">$3,500</p>
-                                <p class="text-xs text-stone-500">MXN / noche</p>
+                        <div class="p-6">
+                            <h3 class="text-2xl">Habitación Estándar</h3>
+                            <div class="mt-2 flex items-center gap-2"><div class="flex text-[#b38b4b]">★★★★☆ 4.5</div></div>
+                            <p class="mt-3 text-sm leading-6 text-stone-500">Un espacio acogedor para descansar y disfrutar de una estancia tranquila.</p>
+                            <div class="mt-5 border-y border-[#eee8de] py-4">
+                                <p class="mb-3 text-xs font-semibold uppercase tracking-widest text-[#a68d63]">Características</p>
+                                <ul class="space-y-2 text-sm text-stone-600">
+                                    <li>• Capacidad: 2 personas</li>
+                                    <li>• 1 cama matrimonial</li>
+                                    <li>• Baño privado</li>
+                                    <li>• Wi-Fi y aire acondicionado</li>
+                                </ul>
                             </div>
+                            <div class="mt-5 flex items-end justify-between">
+                                <div>
+                                    <p class="text-xs text-stone-500">Desde</p>
+                                    <p class="text-2xl font-semibold">$1,800</p>
+                                    <p class="text-xs text-stone-500">MXN / noche</p>
+                                </div>
+                            </div>
+                            <a href="#availabilityForm" class="mt-6 block bg-[#173044] px-5 py-4 text-center text-xs uppercase tracking-widest text-white transition hover:bg-[#b38b4b]">
+                                Seleccionar fechas
+                            </a>
                         </div>
+                    </article>
 
-                        <a href="login.php"
-                            class="mt-6 block bg-[#173044] px-5 py-4 text-center text-xs uppercase tracking-widest text-white transition hover:bg-[#b38b4b]">
-                            Reservar habitación
-                        </a>
-                    </div>
-                </article>
+                    <article class="group overflow-hidden border border-[#e8e0d2] bg-white transition duration-300 hover:-translate-y-1 hover:shadow-xl">
+                        <div class="relative overflow-hidden">
+                            <img src="https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=900&q=80"
+                                alt="Habitación Deluxe" class="h-60 w-full object-cover transition duration-500 group-hover:scale-105">
+                            <span class="absolute left-4 top-4 bg-white px-3 py-2 text-[10px] uppercase tracking-widest text-[#173044]">Más espacio</span>
+                        </div>
+                        <div class="p-6">
+                            <h3 class="text-2xl">Habitación Deluxe</h3>
+                            <div class="mt-2 flex items-center gap-2"><div class="flex text-[#b38b4b]">★★★★★ 4.8</div></div>
+                            <p class="mt-3 text-sm leading-6 text-stone-500">Una habitación amplia y luminosa, diseñada para ofrecer mayor comodidad.</p>
+                            <div class="mt-5 border-y border-[#eee8de] py-4">
+                                <p class="mb-3 text-xs font-semibold uppercase tracking-widest text-[#a68d63]">Características</p>
+                                <ul class="space-y-2 text-sm text-stone-600">
+                                    <li>• Capacidad: 3 personas</li>
+                                    <li>• 1 cama King Size</li>
+                                    <li>• Baño privado</li>
+                                    <li>• Wi-Fi, TV y aire acondicionado</li>
+                                </ul>
+                            </div>
+                            <div class="mt-5 flex items-end justify-between">
+                                <div>
+                                    <p class="text-xs text-stone-500">Desde</p>
+                                    <p class="text-2xl font-semibold">$2,600</p>
+                                    <p class="text-xs text-stone-500">MXN / noche</p>
+                                </div>
+                            </div>
+                            <a href="#availabilityForm" class="mt-6 block bg-[#173044] px-5 py-4 text-center text-xs uppercase tracking-widest text-white transition hover:bg-[#b38b4b]">
+                                Seleccionar fechas
+                            </a>
+                        </div>
+                    </article>
 
-            </div>
+                    <article class="group overflow-hidden border border-[#e8e0d2] bg-white transition duration-300 hover:-translate-y-1 hover:shadow-xl">
+                        <div class="relative overflow-hidden">
+                            <img src="https://images.unsplash.com/photo-1566665797739-1674de7a421a?auto=format&fit=crop&w=900&q=80"
+                                alt="Suite MAREA" class="h-60 w-full object-cover transition duration-500 group-hover:scale-105">
+                            <span class="absolute left-4 top-4 bg-white px-3 py-2 text-[10px] uppercase tracking-widest text-[#173044]">Experiencia especial</span>
+                        </div>
+                        <div class="p-6">
+                            <h3 class="text-2xl">Suite MAREA</h3>
+                            <div class="mt-2 flex items-center gap-2"><div class="flex text-[#b38b4b]">★★★★★ 5.0</div></div>
+                            <p class="mt-3 text-sm leading-6 text-stone-500">Un espacio sofisticado para quienes buscan una experiencia de descanso especial.</p>
+                            <div class="mt-5 border-y border-[#eee8de] py-4">
+                                <p class="mb-3 text-xs font-semibold uppercase tracking-widest text-[#a68d63]">Características</p>
+                                <ul class="space-y-2 text-sm text-stone-600">
+                                    <li>• Capacidad: 4 personas</li>
+                                    <li>• 2 camas matrimoniales</li>
+                                    <li>• Baño privado</li>
+                                    <li>• Wi-Fi, TV y aire acondicionado</li>
+                                </ul>
+                            </div>
+                            <div class="mt-5 flex items-end justify-between">
+                                <div>
+                                    <p class="text-xs text-stone-500">Desde</p>
+                                    <p class="text-2xl font-semibold">$3,500</p>
+                                    <p class="text-xs text-stone-500">MXN / noche</p>
+                                </div>
+                            </div>
+                            <a href="#availabilityForm" class="mt-6 block bg-[#173044] px-5 py-4 text-center text-xs uppercase tracking-widest text-white transition hover:bg-[#b38b4b]">
+                                Seleccionar fechas
+                            </a>
+                        </div>
+                    </article>
+                </div>
+            <?php endif; ?>
 
             <p class="mt-6 text-center text-xs leading-5 text-stone-400">
-                Las habitaciones, tarifas y fotografías son ilustrativas. La disponibilidad real aún no está conectada a un sistema de reservas.
+                La disponibilidad real se consulta desde la base de datos MAREA según fechas, capacidad y reservaciones activas.
             </p>
 
         </section>
     </main>
 
-    <!-- Pie de página -->
     <footer class="bg-[#173044] px-6 py-10 text-center text-white">
 
         <a href="index.php" class="font-serif text-2xl tracking-[0.18em]">MAREA</a>
@@ -402,82 +441,44 @@
         const form = document.getElementById('availabilityForm');
         const message = document.getElementById('formMessage');
 
-        // Fecha actual
         const today = new Date();
-
-        const localToday = new Date(
-            today.getTime() - today.getTimezoneOffset() * 60000
-        ).toISOString().split('T')[0];
+        const localToday = new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().split('T')[0];
 
         checkin.min = localToday;
         checkout.min = localToday;
 
-        // Validar fecha de salida
         checkin.addEventListener('change', () => {
             checkout.min = checkin.value || localToday;
-
             if (checkout.value && checkout.value <= checkin.value) {
                 checkout.value = '';
             }
         });
 
-        // Validar formulario
         form.addEventListener('submit', (event) => {
-
-            if (
-                !checkin.value ||
-                !checkout.value ||
-                checkout.value <= checkin.value
-            ) {
+            if (!checkin.value || !checkout.value || checkout.value <= checkin.value) {
                 event.preventDefault();
-
-                message.textContent =
-                    'Selecciona una fecha de salida posterior a la fecha de entrada.';
-
+                message.textContent = 'Selecciona una fecha de salida posterior a la fecha de entrada.';
                 message.classList.remove('hidden');
             }
         });
 
-        // Mostrar resumen de búsqueda
-        if (
-            checkin.value &&
-            checkout.value &&
-            checkout.value > checkin.value
-        ) {
+        if (checkin.value && checkout.value && checkout.value > checkin.value) {
             const entrada = new Date(checkin.value + 'T12:00:00');
             const salida = new Date(checkout.value + 'T12:00:00');
-
-            const noches = Math.round(
-                (salida - entrada) / (1000 * 60 * 60 * 24)
-            );
-
-            const formato = {
-                day: 'numeric',
-                month: 'long',
-                year: 'numeric'
-            };
-
+            const noches = Math.round((salida - entrada) / (1000 * 60 * 60 * 24));
+            const formato = { day: 'numeric', month: 'long', year: 'numeric' };
             const adultos = document.getElementById('adultos').value;
             const ninos = document.getElementById('ninos').value;
 
             message.textContent =
-                `Tu búsqueda: del ${entrada.toLocaleDateString('es-MX', formato)} al ${salida.toLocaleDateString('es-MX', formato)}, para ${adultos} adulto(s) y ${ninos} niño(s), ${noches} noche(s). Las habitaciones de abajo son ejemplos visuales; aún no se verifica disponibilidad real.`;
-
+                `Tu búsqueda: del ${entrada.toLocaleDateString('es-MX', formato)} al ${salida.toLocaleDateString('es-MX', formato)}, para ${adultos} adulto(s) y ${ninos} niño(s), ${noches} noche(s).`;
             message.classList.remove('hidden');
         }
 
-        // Cambiar cantidad de huéspedes
         function cambiarHuesped(tipo, cambio) {
-
             const input = document.getElementById(tipo);
-
-            const contador = document.getElementById(
-                tipo === 'adultos'
-                    ? 'adultosCantidad'
-                    : 'ninosCantidad'
-            );
-
-            let cantidad = parseInt(input.value) + cambio;
+            const contador = document.getElementById(tipo === 'adultos' ? 'adultosCantidad' : 'ninosCantidad');
+            let cantidad = parseInt(input.value, 10) + cambio;
 
             if (tipo === 'adultos') {
                 cantidad = Math.max(1, Math.min(10, cantidad));
