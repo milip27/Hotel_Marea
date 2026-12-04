@@ -1,4 +1,48 @@
+<?php
+require_once __DIR__ . '/verificar_admin.php';
+require_once __DIR__ . '/../clases/Conexion.php';
 
+// creacion de una instancia de la clase de conexion
+$db = new Conexion();
+$conn = $db->conectar();
+
+// ---------- procedimiento: eliminar_resena ----------
+// solo se ejecuta cuando llega el formulario por POST (boton Eliminar)
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $idEliminar = filter_input(INPUT_POST, 'id_resena', FILTER_VALIDATE_INT);
+
+    if ($idEliminar) {
+        $stmt_Eliminar = $conn->prepare("CALL eliminar_resena(:id)");
+        $stmt_Eliminar->bindParam(':id', $idEliminar, PDO::PARAM_INT);
+        $stmt_Eliminar->execute();
+        $stmt_Eliminar->closeCursor();
+    }
+
+    // se redirige para que al recargar la pagina no se repita la accion
+    header("Location: resenas.php");
+    exit;
+}
+
+// ---------- procedimiento: resumen_resenas ----------
+// devuelve el total, el promedio y las calificaciones positivas (4 y 5)
+$stmt_Resumen = $conn->prepare("CALL resumen_resenas()");
+$stmt_Resumen->execute();
+$resumen = $stmt_Resumen->fetch(PDO::FETCH_ASSOC);
+$stmt_Resumen->closeCursor();
+
+// ---------- procedimiento: listar_resenas ----------
+// devuelve todas las resenas con el nombre del cliente
+$stmt_Listar = $conn->prepare("CALL listar_resenas()");
+$stmt_Listar->execute();
+$resenas = $stmt_Listar->fetchAll(PDO::FETCH_ASSOC);
+$stmt_Listar->closeCursor();
+
+// funcion corta para escapar texto y evitar codigo malicioso en la pagina
+function e($texto)
+{
+    return htmlspecialchars((string)$texto, ENT_QUOTES, 'UTF-8');
+}
+?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -26,53 +70,9 @@
 
 <body class="min-h-screen text-[#263b49]">
 
-<div class="min-h-screen flex">
+<div class="min-h-screen md:flex">
 
-    <!-- MENÚ LATERAL -->
-    <aside class="w-64 bg-[#173044] text-white hidden md:flex flex-col">
-
-        <div class="px-7 py-8 border-b border-white/10">
-            <h1 class="text-3xl tracking-widest">MAREA</h1>
-            <p class="text-xs text-white/50 mt-2 tracking-widest uppercase">
-                Panel administrativo
-            </p>
-        </div>
-
-        <nav class="flex-1 px-4 py-7 space-y-2">
-
-            <a href="dashboard.php" class="flex items-center gap-3 px-4 py-3 rounded-lg text-white/70 hover:bg-white/10 transition">
-                <span>▦</span> Dashboard
-            </a>
-
-            <a href="habitaciones.php" class="flex items-center gap-3 px-4 py-3 rounded-lg text-white/70 hover:bg-white/10 transition">
-                <span>▣</span> Habitaciones
-            </a>
-
-            <a href="reservas.php" class="flex items-center gap-3 px-4 py-3 rounded-lg text-white/70 hover:bg-white/10 transition">
-                <span>▤</span> Reservas
-            </a>
-
-            <a href="pagos.php" class="flex items-center gap-3 px-4 py-3 rounded-lg text-white/70 hover:bg-white/10 transition">
-                <span>＄</span> Pagos
-            </a>
-
-            <a href="clientes.php" class="flex items-center gap-3 px-4 py-3 rounded-lg text-white/70 hover:bg-white/10 transition">
-                <span>♙</span> Clientes
-            </a>
-
-            <a href="resenas.php" class="flex items-center gap-3 px-4 py-3 rounded-lg bg-[#b38b4b] text-white">
-                <span>★</span> Reseñas
-            </a>
-
-        </nav>
-
-        <div class="p-5 border-t border-white/10">
-            <a href="../index.php" class="text-sm text-white/60 hover:text-white transition">
-                ← Volver al sitio
-            </a>
-        </div>
-
-    </aside>
+    <?php require __DIR__ . '/menu.php'; ?>
 
 
     <!-- CONTENIDO -->
@@ -100,7 +100,7 @@
                     Opiniones de huéspedes
                 </h1>
                 <p class="text-gray-500 mt-2 text-sm">
-                    Consulta las calificaciones y comentarios de los clientes.
+                    Consulta y administra las calificaciones y comentarios de los clientes.
                 </p>
             </div>
 
@@ -110,19 +110,19 @@
 
                 <div class="bg-white rounded-xl p-6 border border-[#e8e3d9]">
                     <p class="text-sm text-gray-500">Total de reseñas</p>
-                    <h3 class="text-3xl text-[#173044] mt-3">64</h3>
+                    <h3 class="text-3xl text-[#173044] mt-3"><?= (int)$resumen['total'] ?></h3>
                     <p class="text-xs text-gray-400 mt-2">Opiniones registradas</p>
                 </div>
 
                 <div class="bg-white rounded-xl p-6 border border-[#e8e3d9]">
                     <p class="text-sm text-gray-500">Calificación promedio</p>
-                    <h3 class="text-3xl text-[#b38b4b] mt-3">4.8 / 5</h3>
+                    <h3 class="text-3xl text-[#b38b4b] mt-3"><?= e(number_format((float)$resumen['promedio'], 1)) ?> / 5</h3>
                     <p class="text-xs text-gray-400 mt-2">Evaluación de los huéspedes</p>
                 </div>
 
                 <div class="bg-white rounded-xl p-6 border border-[#e8e3d9]">
                     <p class="text-sm text-gray-500">Calificaciones positivas</p>
-                    <h3 class="text-3xl text-green-700 mt-3">58</h3>
+                    <h3 class="text-3xl text-green-700 mt-3"><?= (int)$resumen['positivas'] ?></h3>
                     <p class="text-xs text-gray-400 mt-2">De 4 y 5 estrellas</p>
                 </div>
 
@@ -167,94 +167,45 @@
 
                 <div id="listaResenas" class="p-5 space-y-5">
 
-                    <!-- RESEÑA 1 -->
-                    <article class="resena border border-[#eee9df] rounded-xl p-5" data-calificacion="5">
+                    <?php foreach ($resenas as $r): ?>
+                    <?php $cal = (int)$r['calificacion']; ?>
+                    <article class="resena border border-[#eee9df] rounded-xl p-5" data-calificacion="<?= $cal ?>">
                         <div class="flex flex-col sm:flex-row sm:justify-between gap-3">
                             <div>
-                                <h3 class="text-lg text-[#173044]">María López</h3>
-                                <p class="text-xs text-gray-400 mt-1">Reserva #001 · 20/11/2026</p>
+                                <h3 class="text-lg text-[#173044]"><?= e($r['cliente']) ?></h3>
+                                <p class="text-xs text-gray-400 mt-1">
+                                    Reserva #<?= e(str_pad($r['reserva_id'], 3, '0', STR_PAD_LEFT)) ?>
+                                    · <?= e(date('d/m/Y', strtotime($r['created_at']))) ?>
+                                </p>
                             </div>
 
                             <div class="text-[#b38b4b] tracking-widest">
-                                ★★★★★
-                                <span class="text-xs text-gray-400 tracking-normal ml-1">5/5</span>
+                                <?= str_repeat('★', $cal) . str_repeat('☆', 5 - $cal) ?>
+                                <span class="text-xs text-gray-400 tracking-normal ml-1"><?= $cal ?>/5</span>
                             </div>
                         </div>
 
                         <p class="text-sm text-gray-600 mt-4 leading-relaxed">
-                            Excelente servicio, las habitaciones estaban muy limpias y el personal fue muy amable. Sin duda volvería.
+                            <?= e($r['comentario'] ?: 'Sin comentario.') ?>
                         </p>
+
+                        <!-- ELIMINAR RESEÑA -->
+                        <form method="POST" class="mt-4 text-right"
+                              onsubmit="return confirm('¿Seguro que quieres eliminar esta reseña?');">
+                            <input type="hidden" name="id_resena" value="<?= (int)$r['id'] ?>">
+                            <button type="submit" class="text-xs text-red-600 font-semibold">Eliminar</button>
+                        </form>
                     </article>
-
-
-                    <!-- RESEÑA 2 -->
-                    <article class="resena border border-[#eee9df] rounded-xl p-5" data-calificacion="4">
-                        <div class="flex flex-col sm:flex-row sm:justify-between gap-3">
-                            <div>
-                                <h3 class="text-lg text-[#173044]">Carlos Ramírez</h3>
-                                <p class="text-xs text-gray-400 mt-1">Reserva #002 · 18/11/2026</p>
-                            </div>
-
-                            <div class="text-[#b38b4b] tracking-widest">
-                                ★★★★☆
-                                <span class="text-xs text-gray-400 tracking-normal ml-1">4/5</span>
-                            </div>
-                        </div>
-
-                        <p class="text-sm text-gray-600 mt-4 leading-relaxed">
-                            Muy buena experiencia. Las instalaciones son cómodas y la ubicación es excelente.
-                        </p>
-                    </article>
-
-
-                    <!-- RESEÑA 3 -->
-                    <article class="resena border border-[#eee9df] rounded-xl p-5" data-calificacion="3">
-                        <div class="flex flex-col sm:flex-row sm:justify-between gap-3">
-                            <div>
-                                <h3 class="text-lg text-[#173044]">Ana Martínez</h3>
-                                <p class="text-xs text-gray-400 mt-1">Reserva #003 · 15/11/2026</p>
-                            </div>
-
-                            <div class="text-[#b38b4b] tracking-widest">
-                                ★★★☆☆
-                                <span class="text-xs text-gray-400 tracking-normal ml-1">3/5</span>
-                            </div>
-                        </div>
-
-                        <p class="text-sm text-gray-600 mt-4 leading-relaxed">
-                            El hotel es agradable, aunque considero que algunos servicios podrían mejorar.
-                        </p>
-                    </article>
-
-
-                    <!-- RESEÑA 4 -->
-                    <article class="resena border border-[#eee9df] rounded-xl p-5" data-calificacion="5">
-                        <div class="flex flex-col sm:flex-row sm:justify-between gap-3">
-                            <div>
-                                <h3 class="text-lg text-[#173044]">José Hernández</h3>
-                                <p class="text-xs text-gray-400 mt-1">Reserva #004 · 12/11/2026</p>
-                            </div>
-
-                            <div class="text-[#b38b4b] tracking-widest">
-                                ★★★★★
-                                <span class="text-xs text-gray-400 tracking-normal ml-1">5/5</span>
-                            </div>
-                        </div>
-
-                        <p class="text-sm text-gray-600 mt-4 leading-relaxed">
-                            Una estancia maravillosa. Todo estuvo muy bien organizado y la atención fue excelente.
-                        </p>
-                    </article>
+                    <?php endforeach; ?>
 
                 </div>
 
-                <p id="sinResenas" class="hidden px-6 py-8 text-center text-sm text-gray-400">
+                <p id="sinResenas" class="<?= $resenas ? 'hidden ' : '' ?>px-6 py-8 text-center text-sm text-gray-400">
                     No se encontraron reseñas.
                 </p>
 
                 <div class="p-5 border-t border-[#eee9df] flex justify-between items-center text-xs text-gray-400">
-                    <span id="contadorResenas">Mostrando 4 reseñas de ejemplo</span>
-                    <span>Vista de demostración</span>
+                    <span id="contadorResenas">Mostrando <?= count($resenas) ?> de <?= count($resenas) ?> reseñas</span>
                 </div>
 
             </section>
@@ -293,7 +244,7 @@
         });
 
         sinResenas.classList.toggle('hidden', visibles !== 0);
-        contadorResenas.textContent = `Mostrando ${visibles} de 4 reseñas de ejemplo`;
+        contadorResenas.textContent = `Mostrando ${visibles} de ${resenas.length} reseñas`;
     }
 
     buscarResena.addEventListener('input', filtrarResenas);
