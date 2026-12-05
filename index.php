@@ -1,4 +1,8 @@
-
+<?php
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+?>
 <!DOCTYPE html>
 <html lang="es">
 
@@ -29,10 +33,21 @@
                 <a href="actividades.php" class="transition hover:text-stone-300">Actividades</a>
             </div>
 
-            <a href="login.php"
-                class="border border-white/70 px-5 py-2.5 text-sm transition hover:bg-white hover:text-stone-900">
-                Iniciar sesión
-            </a>
+            <?php if (isset($_SESSION['id'])): ?>
+
+    <a href="cerrar_sesion.php"
+        class="border border-white/70 px-5 py-2.5 text-sm transition hover:bg-white hover:text-stone-900">
+        Cerrar sesión
+    </a>
+
+<?php else: ?>
+
+    <a href="login.php"
+        class="border border-white/70 px-5 py-2.5 text-sm transition hover:bg-white hover:text-stone-900">
+        Iniciar sesión
+    </a>
+
+<?php endif; ?>
 
         </nav>
     </header>

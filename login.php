@@ -125,10 +125,10 @@ unset($_SESSION['errores'], $_SESSION['viejo']);
                                 Contraseña
                             </label>
 
-                            <a href="recuperar.php"
+                            <!-- <a href="recuperar.php"
                                class="text-xs text-[#58788a] transition hover:text-[#173044]">
                                 ¿Olvidaste tu contraseña?
-                            </a>
+                            </a> -->
                         </div>
 
                         <input
@@ -168,14 +168,14 @@ unset($_SESSION['errores'], $_SESSION['viejo']);
                 </form>
 
                 <!-- Separador -->
-                <div class="my-8 flex items-center gap-4">
+                <!-- <div class="my-8 flex items-center gap-4">
                     <div class="h-px flex-1 bg-[#deddd5]"></div>
                     <span class="text-xs text-[#929894]">O continúa con</span>
                     <div class="h-px flex-1 bg-[#deddd5]"></div>
-                </div>
+                </div> -->
 
                 <!-- Google: visual por ahora -->
-                <button
+                <!-- <button
                     type="button"
                     class="flex w-full items-center justify-center gap-3 rounded-lg border border-[#d9d9d2] bg-white px-5 py-3.5 text-sm transition hover:bg-[#f0eee7]"
                 >
@@ -187,7 +187,7 @@ unset($_SESSION['errores'], $_SESSION['viejo']);
                     </svg>
 
                     Continuar con Google
-                </button>
+                </button> -->
 
                 <!-- Registro -->
                 <p class="mt-8 text-center text-sm text-[#737d80]">
