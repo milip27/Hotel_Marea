@@ -88,7 +88,15 @@ $enlaces = [
         </div>
 
     </nav>
-
+    <!-- CERRAR SESION -->
+    <div class="px-4 pb-4">
+        <a
+            href="../cerrar_sesion.php"
+            class="flex items-center px-4 py-3 rounded-lg text-sm transition text-gray-300 hover:bg-white/10 hover:text-white"
+        >
+            <span>Cerrar sesión</span>
+        </a>
+    </div>
     <div class="px-6 py-5 border-t border-white/10">
 
         <p class="text-xs text-gray-400">
